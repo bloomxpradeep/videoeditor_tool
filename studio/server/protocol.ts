@@ -68,7 +68,7 @@ export interface ClaudeAccount {
   method?: string;
   checking?: boolean;
   error?: string;
-  login?: { url?: string };
+  login?: { url?: string; error?: string };
 }
 
 export type ServerMsg =

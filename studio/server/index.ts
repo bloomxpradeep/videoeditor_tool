@@ -59,7 +59,7 @@ app.use('/api', (req, res, next) => (allowed(req) ? next() : res.status(401).jso
 
 // Claude account: anyone can see it; only a browser on this Mac can sign in or out.
 const onThisMac = (req: express.Request, res: express.Response, next: express.NextFunction) =>
-  isLoopback(req.socket.remoteAddress) ? next() : res.status(403).json({ error: 'Sign in to Claude from the studio Mac itself' });
+  isLoopback(req.socket.remoteAddress) ? next() : res.status(403).json({ error: 'Sign in to Claude from the studio computer itself' });
 app.get('/api/claude', async (_req, res) => res.json(await refreshAccount()));
 app.post('/api/claude/login', onThisMac, (_req, res) => {
   startLogin();
@@ -259,7 +259,11 @@ function lanAddresses() {
 
 // `npm run studio` lands the editor straight in the app; STUDIO_NO_OPEN=1 for dev restarts.
 function openBrowser() {
-  if (process.env.STUDIO_NO_OPEN !== '1') spawn('open', [`http://localhost:${PORT}`], { stdio: 'ignore' }).on('error', () => {});
+  if (process.env.STUDIO_NO_OPEN === '1') return;
+  const url = `http://localhost:${PORT}`;
+  const [cmd, args] =
+    process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  spawn(cmd, args as string[], { stdio: 'ignore', windowsHide: true }).on('error', () => {});
 }
 
 watchAccount((account) => toAll({ type: 'claude', account }));

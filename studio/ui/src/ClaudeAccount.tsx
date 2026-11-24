@@ -21,7 +21,13 @@ export function ClaudeAccountBox({ account }: { account: ClaudeAccount }) {
     return (
       <div className="account signing">
         <strong>Sign in with Claude</strong>
-        <p className="small">A claude.ai tab should have opened. Sign in there with your Claude account; this updates by itself.</p>
+        {account.login.error ? (
+          <div className="err">{account.login.error}</div>
+        ) : account.login.url ? (
+          <p className="small">A claude.ai tab should have opened. Sign in there with your Claude account; this updates by itself.</p>
+        ) : (
+          <p className="small muted">Starting sign-in…</p>
+        )}
         {account.login.url && (
           <a className="small" href={account.login.url} target="_blank" rel="noreferrer">
             Tab didn’t open? Open the sign-in page
