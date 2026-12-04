@@ -35,8 +35,17 @@ export function saveJob(meta: JobMeta) {
   fs.writeFileSync(path.join(jobDir(meta.id), 'meta.json'), JSON.stringify(meta, null, 2));
 }
 
+/** "~", "~/x" and the easy typo "~x" all mean the home folder; anything else must already be absolute.
+ *  (A relative path would resolve against the server's cwd, i.e. inside the repo.) */
+export function expandWorkdir(workdir: string): string {
+  const w = workdir.trim();
+  const p = w.startsWith('~') ? path.join(os.homedir(), w.slice(1).replace(/^[/\\]+/, '')) : w;
+  if (!path.isAbsolute(p)) throw new Error('Work folder must start with ~/ or be a full path, e.g. ~/Movies/client/project');
+  return path.resolve(p);
+}
+
 export function createJob(name: string, workdir: string): JobMeta {
-  const abs = path.resolve(workdir.replace(/^~(?=$|\/)/, os.homedir()));
+  const abs = expandWorkdir(workdir);
   if (!abs.startsWith(os.homedir() + path.sep)) throw new Error('Work folder must be inside your home folder');
   fs.mkdirSync(abs, { recursive: true });
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'job';
