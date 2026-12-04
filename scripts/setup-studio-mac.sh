@@ -132,6 +132,55 @@ ask_key() {
 }
 ask_key "$HOME/.magnific_key" "Magnific"
 ask_key "$HOME/.elevenlabs_key" "ElevenLabs"
+ask_key "$HOME/.heygen_key" "HeyGen (optional AI speaker)"
+ask_key "$HOME/.pixabay_key" "Pixabay (optional free stock B-roll fallback)"
+
+# Cloudflare R2 bucket for "Generate AI Video": lip-sync models need temporary public links to the image + voice.
+ask_r2() {
+  local file="$HOME/.r2_key" account access secret bucket
+  if [[ -s "$file" ]]; then
+    echo "  Cloudflare R2: already in ~/.r2_key"
+    return
+  fi
+  echo "  Cloudflare R2 (for AI video lip-sync). Create a bucket and an R2 API token with Object Read & Write."
+  read -r -p "    R2 account ID (Enter to skip): " account
+  if [[ -z "$account" ]]; then
+    warn "No R2 bucket. AI video talking shots need it: run this script again or write ~/.r2_key (JSON, chmod 600)."
+    return
+  fi
+  read -r -p "    Access key ID: " access
+  read -r -s -p "    Secret access key: " secret; echo
+  read -r -p "    Bucket name: " bucket
+  (umask 077 && A="$account" K="$access" S="$secret" B="$bucket" node -e '
+    const e = process.env;
+    process.stdout.write(JSON.stringify({ account_id: e.A, access_key_id: e.K, secret_access_key: e.S, bucket: e.B }) + "\n");
+  ' > "$file")
+  echo "  Cloudflare R2: saved to ~/.r2_key"
+}
+ask_r2
+
+# OpenArt CLI: editor-approved fallback for AI video / AI speaker when Magnific has no credits. Its installer checks
+# the release checksum; --prefix keeps it in ~/.local/bin without sudo.
+ask_openart() {
+  local ans
+  if [[ -x "$HOME/.local/bin/openart" ]] || command -v openart >/dev/null 2>&1; then
+    echo "  OpenArt CLI: installed"
+  else
+    read -r -p "  Install the OpenArt CLI (fallback for AI video when Magnific credits run out)? [y/N] " ans
+    if [[ "$ans" =~ ^[Yy] ]]; then
+      curl -fsSL https://raw.githubusercontent.com/OpenArt-AI/cli/main/install.sh | sh -s -- --prefix "$HOME/.local"
+    else
+      echo "  OpenArt CLI: skipped"
+      return
+    fi
+  fi
+  [[ -f "$HOME/.openart/cli-credentials.json" ]] && echo "  OpenArt: logged in" ||
+    warn "OpenArt CLI is not logged in. Run once: ~/.local/bin/openart login"
+}
+ask_openart
+
+step "Claude skills (Generate AI Video)"
+bash "$REPO_ROOT/scripts/install-studio-skills.sh"
 
 step "Premiere MCP server + CEP panel (built from this clone)"
 npm install --prefix "$REPO_ROOT"

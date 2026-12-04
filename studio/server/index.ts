@@ -11,9 +11,10 @@ import express from 'express';
 import multer from 'multer';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createJob, getJob, listFiles, listJobs, readEvents, resolveInWorkdir, saveJob } from './jobs.js';
-import { JobRunner } from './agent.js';
+import { JobRunner, MODELS, getModel, setModel } from './agent.js';
 import { cancelLogin, currentAccount, logout, refreshAccount, startLogin, submitCode, watchAccount } from './claudeAuth.js';
 import { FONT_DIR, fontFile, installGoogleFont, listFonts, listStyles, styleThumb } from './typography.js';
+import { aiAdPrompt, checkAiAd } from './aiAd.js';
 import type { ClientMsg, ServerMsg } from './protocol.js';
 
 const PORT = Number(process.env.STUDIO_PORT || 8787);
@@ -75,6 +76,18 @@ app.post('/api/claude/cancel', onThisMac, (_req, res) => {
 });
 app.post('/api/claude/logout', onThisMac, async (_req, res) => res.json(await logout()));
 
+// Which Claude model jobs run on; a change applies from each job's next message.
+app.get('/api/model', (_req, res) => res.json({ model: getModel(), models: MODELS }));
+app.post('/api/model', (req, res) => {
+  try {
+    setModel(String(req.body?.model || ''));
+  } catch (e: any) {
+    return res.status(400).json({ error: e.message });
+  }
+  toAll({ type: 'model', model: getModel() });
+  res.json({ model: getModel() });
+});
+
 const runners = new Map<string, JobRunner>();
 const subs = new Map<WebSocket, string>(); // socket -> job it is viewing
 
@@ -113,6 +126,19 @@ app.post('/api/jobs', (req, res) => {
     if (!name || !workdir) return res.status(400).json({ error: 'name and workdir are required' });
     const meta = createJob(String(name), String(workdir));
     toAll({ type: 'jobs', jobs: listJobs() });
+    res.json(meta);
+  } catch (e: any) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// "Generate AI Video": create the job and start it with the ai-product-ad brief in one step.
+app.post('/api/ai-ads', (req, res) => {
+  try {
+    const r = checkAiAd(req.body);
+    const meta = createJob(r.name, r.workdir);
+    toAll({ type: 'jobs', jobs: listJobs() });
+    runner(meta.id)?.send(aiAdPrompt(r)).catch(() => {});
     res.json(meta);
   } catch (e: any) {
     res.status(400).json({ error: e.message });

@@ -8,9 +8,43 @@ import { fileURLToPath } from 'node:url';
 import { query, type CanUseTool, type McpServerConfig, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { appendEvent, saveJob } from './jobs.js';
 import { refreshAccount } from './claudeAuth.js';
-import type { ChatEvent, JobMeta, JobStatus, Question } from './protocol.js';
+import type { ChatEvent, JobMeta, JobStatus, ModelOption, Question } from './protocol.js';
 
-const MODEL = process.env.STUDIO_MODEL || 'claude-opus-5-5';
+// The model every job runs on, picked in the sidebar (e.g. Fable 5.2 when Opus usage runs out). Saved so it survives
+// restarts; STUDIO_MODEL only sets the starting default.
+export const MODELS: ModelOption[] = [
+  { id: 'claude-opus-5-5', label: 'Opus 5.5' },
+  { id: 'claude-fable-5-2', label: 'Fable 5.2' },
+];
+const SETTINGS_FILE = path.join(os.homedir(), 'Movies/_studio/settings.json');
+
+function readSettings(): Record<string, any> {
+  try {
+    return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+export function getModel(): string {
+  const saved = readSettings().model;
+  if (MODELS.some((m) => m.id === saved)) return saved;
+  return process.env.STUDIO_MODEL || MODELS[0].id;
+}
+
+export function setModel(model: string) {
+  if (!MODELS.some((m) => m.id === model)) throw new Error(`Unknown model: ${model}`);
+  fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...readSettings(), model }, null, 2));
+}
+
+const LIMIT_RE = /usage limit|rate.?limit|limit reached|429|quota/i;
+function limitHint(message: string): string {
+  if (!LIMIT_RE.test(message)) return message;
+  const label = MODELS.find((m) => m.id === getModel())?.label || getModel();
+  const other = MODELS.find((m) => m.id !== getModel())?.label;
+  return `${label} usage limit reached. Switch the model to ${other} in the sidebar and send again.\n(${message})`;
+}
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
 
 const STUDIO_PROMPT = `You are running inside Reel Studio, a browser chat app that video editors use instead of the terminal.
@@ -18,7 +52,8 @@ const STUDIO_PROMPT = `You are running inside Reel Studio, a browser chat app th
 - When a decision is genuinely the editor's, ask with AskUserQuestion; it shows as clickable cards in their chat.
 - Keep progress messages short. Put finished videos in exports/ so they appear in the editor's player.
 - A "Typography" block comes from the editor's text panel: follow it exactly. Its fonts are installed in ~/Library/Fonts; set them in AE by the PostScript names given.
-- API keys live in single-line files, not env vars: ElevenLabs in ~/.elevenlabs_key (header xi-api-key), Magnific in ~/.magnific_key (header x-magnific-api-key; it also runs Mystic images and Kling image-to-video). Read them inside your scripts and never print them. If a file is missing, ask the editor to create it.
+- API keys live in single-line files, not env vars: ElevenLabs in ~/.elevenlabs_key (header xi-api-key), Magnific in ~/.magnific_key (header x-magnific-api-key; it also runs Mystic images and Kling image-to-video). Read them inside your scripts and never print them. If a file is missing, ask the editor to create it. ~/.r2_key is JSON (account_id, access_key_id, secret_access_key, bucket) for the Cloudflare R2 bucket that gives lip-sync models temporary public links. Higgsfield (~/.higgsfield_key, one line KEY_ID:KEY_SECRET, header "Authorization: Key ID:SECRET") and the OpenArt CLI (~/.local/bin/openart, login kept in ~/.openart/) are only editor-approved fallbacks for AI video / AI speaker when Magnific has no credits, as the ai-product-ad skill describes. HeyGen (~/.heygen_key, header X-Api-Key) is an opt-in AI speaker (Avatar 6 lip-sync to our own voice), used only with an editor-approved USD cap. Pixabay (~/.pixabay_key, query param key=) is the free stock B-roll fallback when Magnific stock has no good match or no API access: use studio/pipelines/ai_ad/pixabay.py (search / get; it caches searches 24 h and writes a credit sidecar). Download only the clips you pick; most Pixabay clips are 16:9, so prefer portrait hits or crop to 9:16.
+- For a product URL -> AI ad / AI video request (including messages that start with "Generate AI Video"), use the ai-product-ad skill and its scripts; never skip its approval gates or credit cap.
 - Every wait loop must also exit when the process it waits on is gone, and have a max-time cap; never wait only on log text (aerender can finish without writing "Total Time Elapsed"). Don't test \`pgrep -f name\` inside a loop whose own command contains that name, since it matches itself forever: wait on a saved PID with \`kill -0 $PID\`, or write the pattern as \`[n]ame\`.`;
 
 // Bash commands that run without asking: the media toolchain used in every edit, plus read-only shell basics.
@@ -236,7 +271,7 @@ export class JobRunner {
         prompt: input.stream,
         options: {
           cwd: this.meta.workdir,
-          model: MODEL,
+          model: getModel(),
           resume: this.meta.sessionId,
           settingSources: ['user', 'project', 'local'],
           systemPrompt: { type: 'preset', preset: 'claude_code', append: STUDIO_PROMPT + sharedMemoryPrompt() },
@@ -249,7 +284,7 @@ export class JobRunner {
     } catch (e: any) {
       const message = e?.message || String(e);
       const signedOut = /not logged in|\/login|401|oauth|authenticat/i.test(message);
-      this.emit({ kind: 'error', message: signedOut ? 'Claude is signed out. Use Sign in with Claude in the sidebar, then send again.' : message, at: Date.now() });
+      this.emit({ kind: 'error', message: signedOut ? 'Claude is signed out. Use Sign in with Claude in the sidebar, then send again.' : limitHint(message), at: Date.now() });
     } finally {
       clearTimeout(this.wakeTimer);
       input.close();
@@ -288,8 +323,9 @@ export class JobRunner {
       }
       this.broadcast(this.meta.id, { filesChanged: true });
     } else if (msg.type === 'result') {
-      const ok = msg.subtype === 'success';
-      if (!ok) this.emit({ kind: 'error', message: `Run ended: ${msg.subtype}`, at: now });
+      const text = String((msg as any).result || '');
+      const ok = msg.subtype === 'success' && !((msg as any).is_error && LIMIT_RE.test(text));
+      if (!ok) this.emit({ kind: 'error', message: limitHint(text || `Run ended: ${msg.subtype}`), at: now });
       this.emit({ kind: 'result', ok, costUsd: msg.total_cost_usd, durationMs: msg.duration_ms, at: now });
       this.turnEnded = true;
       this.settle(true);

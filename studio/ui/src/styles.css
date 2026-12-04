@@ -86,8 +86,14 @@ a { color: var(--accent); }
 .newjob label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
 .newjob small { color: var(--muted); font-size: 11px; }
 .err { color: var(--bad); font-size: 12px; }
+/* Generate AI Video */
+.aiad-btn { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 7px 16px; font-weight: 600; }
+.aiad-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.aiad textarea { resize: vertical; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); font-size: 12px; text-align: left; }
 .account { margin-top: auto; border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
 .account p { margin: 0; color: var(--muted); }
+.model-picker select { font: inherit; margin-left: 4px; }
 .ok-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 4px; }
 nav { display: flex; flex-direction: column; gap: 4px; }
 .job { text-align: left; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 8px 10px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }

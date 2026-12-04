@@ -69,10 +69,11 @@ export function resolveInWorkdir(meta: JobMeta, p: string): string | undefined {
   return abs === meta.workdir || abs.startsWith(meta.workdir + path.sep) ? abs : undefined;
 }
 
-/** Media in the folders editors care about: exports/, input/, images/ and the workdir root. */
+/** Media in the folders editors care about: exports/, input/, images/, the workdir root, and the AI-ad stills/clips
+ *  in work/images + work/motion (the editor approves those before anything is animated or assembled). */
 export function listFiles(meta: JobMeta): FileEntry[] {
   const out: FileEntry[] = [];
-  for (const sub of ['', 'exports', 'input', 'images']) {
+  for (const sub of ['', 'exports', 'input', 'images', 'work/images', 'work/motion']) {
     const dir = path.join(meta.workdir, sub);
     let names: string[] = [];
     try {

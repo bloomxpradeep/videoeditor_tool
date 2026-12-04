@@ -12,6 +12,19 @@ export interface JobMeta {
   updatedAt: number;
 }
 
+// "Generate AI Video" form: a product link -> a job that runs the ai-product-ad skill.
+export interface AiAdRequest {
+  url: string;
+  name: string;
+  workdir: string;
+  language: 'Hinglish' | 'Hindi' | 'English';
+  style: 'mixed' | 'influencer' | 'voiceover';
+  duration: number; // seconds: 15 or 30
+  cap: number; // Magnific credits for stills + lip-sync
+  videoExtra: number; // extra Magnific credits only for AI video (Kling)
+  notes: string;
+}
+
 export interface QuestionOption {
   label: string;
   description: string;
@@ -61,6 +74,11 @@ export interface FontFamily {
 }
 
 // The Claude account jobs run under on this Mac; `login` is set while a sign-in is in progress.
+export interface ModelOption {
+  id: string;
+  label: string;
+}
+
 export interface ClaudeAccount {
   loggedIn: boolean;
   email?: string;
@@ -74,6 +92,7 @@ export interface ClaudeAccount {
 export type ServerMsg =
   | { type: 'jobs'; jobs: JobMeta[] }
   | { type: 'claude'; account: ClaudeAccount }
+  | { type: 'model'; model: string }
   | { type: 'history'; jobId: string; events: ChatEvent[] }
   | { type: 'event'; jobId: string; event: ChatEvent }
   | { type: 'status'; jobId: string; status: JobStatus }

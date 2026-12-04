@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ChatEvent, ClaudeAccount, FileEntry, JobMeta } from '../../server/protocol';
+import type { AiAdRequest, ChatEvent, ClaudeAccount, FileEntry, JobMeta } from '../../server/protocol';
 import { socket } from './ws';
 import { JobSidebar } from './JobSidebar';
 import { Chat } from './Chat';
@@ -95,11 +95,24 @@ export function App() {
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   }
 
+  async function createAiAd(req: Partial<AiAdRequest>) {
+    const r = await fetch('/api/ai-ads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(req),
+    });
+    const body = await r.json();
+    if (!r.ok) throw new Error(body.error || 'Could not start the AI video job');
+    setJobs((js) => [body, ...js.filter((j) => j.id !== body.id)]);
+    setJobId(body.id);
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  }
+
   if (locked) return <Login />;
 
   return (
     <div className="app">
-      <JobSidebar jobs={jobs} current={jobId} account={account} onPick={setJobId} onCreate={createJob} />
+      <JobSidebar jobs={jobs} current={jobId} account={account} onPick={setJobId} onCreate={createJob} onCreateAiAd={createAiAd} />
       {job ? (
         <>
           <Chat key={job.id} job={job} events={events} online={online} signedIn={account.loggedIn || !!account.checking} onUploaded={() => loadFiles(job.id)} />

@@ -1,10 +1,51 @@
-import { useState } from 'react';
-import type { ClaudeAccount } from '../../server/protocol';
+import { useEffect, useState } from 'react';
+import type { ClaudeAccount, ModelOption } from '../../server/protocol';
+import { socket } from './ws';
 
 const post = (url: string, body?: object) =>
   fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then(async (r) => {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Something went wrong');
   });
+
+// Which model jobs run on. Switch to Fable when Opus usage runs out; applies from the next message.
+function ModelPicker() {
+  const [models, setModels] = useState<ModelOption[]>([]);
+  const [model, setModel] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    fetch('/api/model')
+      .then((r) => r.json())
+      .then((d) => (setModels(d.models), setModel(d.model)))
+      .catch(() => {});
+    return socket.on((m) => {
+      if (m.type === 'model') setModel(m.model);
+    });
+  }, []);
+  if (!models.length) return null;
+  return (
+    <label className="small model-picker">
+      Model{' '}
+      <select
+        value={model}
+        onChange={(e) => {
+          const next = e.target.value;
+          setErr('');
+          post('/api/model', { model: next })
+            .then(() => setModel(next))
+            .catch((x) => setErr(x.message));
+        }}
+      >
+        {models.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.label}
+          </option>
+        ))}
+      </select>
+      <span className="muted"> · applies to the next message</span>
+      {err && <div className="err">{err}</div>}
+    </label>
+  );
+}
 
 // Sidebar footer: which Claude account jobs run under on this Mac, with sign in / sign out.
 export function ClaudeAccountBox({ account }: { account: ClaudeAccount }) {
@@ -64,6 +105,7 @@ export function ClaudeAccountBox({ account }: { account: ClaudeAccount }) {
             <span className="ok-dot" /> Claude: <strong>{account.email || 'signed in'}</strong>
             {account.plan && <span className="muted"> · {account.plan}</span>}
           </div>
+          <ModelPicker />
           <button className="ghost small" onClick={() => confirm('Sign this Mac out of Claude? Jobs stop working until someone signs in again.') && run(post('/api/claude/logout'))}>
             Sign out
           </button>

@@ -19,3 +19,11 @@ release-artifacts/
 
 # Cloudflare
 .wrangler/
+
+# Python
+__pycache__/
+*.pyc
+
+# Local job media and personal tool config
+studio/~Movies/
+.codex/

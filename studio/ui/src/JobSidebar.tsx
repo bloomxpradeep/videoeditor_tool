@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { ClaudeAccount, JobMeta, JobStatus } from '../../server/protocol';
+import type { AiAdRequest, ClaudeAccount, JobMeta, JobStatus } from '../../server/protocol';
+import { AiAdForm } from './AiAdForm';
 import { ClaudeAccountBox } from './ClaudeAccount';
 
 const LABEL: Record<JobStatus, string> = {
@@ -16,8 +17,10 @@ export function JobSidebar(props: {
   account: ClaudeAccount;
   onPick: (id: string) => void;
   onCreate: (name: string, workdir: string) => Promise<void>;
+  onCreateAiAd: (req: Partial<AiAdRequest>) => Promise<void>;
 }) {
   const [adding, setAdding] = useState(false);
+  const [aiAd, setAiAd] = useState(false);
   const [name, setName] = useState('');
   const [workdir, setWorkdir] = useState('~/Movies/');
   const [err, setErr] = useState('');
@@ -38,9 +41,25 @@ export function JobSidebar(props: {
   return (
     <aside className="sidebar">
       <div className="brand">Reel Studio</div>
-      <button className="primary wide" onClick={() => setAdding((a) => !a)}>
+      <button
+        className="primary wide"
+        onClick={() => {
+          setAdding((a) => !a);
+          setAiAd(false);
+        }}
+      >
         {adding ? 'Cancel' : '+ New job'}
       </button>
+      <button
+        className="wide aiad-btn"
+        onClick={() => {
+          setAiAd((a) => !a);
+          setAdding(false);
+        }}
+      >
+        {aiAd ? 'Cancel' : 'Generate AI Video'}
+      </button>
+      {aiAd && <AiAdForm onCreate={props.onCreateAiAd} onDone={() => setAiAd(false)} />}
       {adding && (
         <form className="newjob" onSubmit={submit}>
           <label>
@@ -69,7 +88,7 @@ export function JobSidebar(props: {
             <span className="job-dir">{j.workdir.replace(/^\/Users\/[^/]+/, '~')}</span>
           </button>
         ))}
-        {!props.jobs.length && !adding && <p className="muted pad">No jobs yet.</p>}
+        {!props.jobs.length && !adding && !aiAd && <p className="muted pad">No jobs yet.</p>}
       </nav>
       <ClaudeAccountBox account={props.account} />
     </aside>
