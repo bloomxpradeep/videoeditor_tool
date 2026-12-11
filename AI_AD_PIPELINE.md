@@ -154,6 +154,7 @@ The lip-sync endpoints need publicly reachable `image_url` / `audio_url`.
 ### Optional providers (only if the editor wants them)
 - **Gemini API (Veo 3.1)** in `~/.gemini_key` for 1–2 premium hero shots with native audio. More expensive; behind an explicit ask.
 - **Firecrawl** for product pages WebFetch can't read.
+- **OpenAI GPT Image** (added 2026-12-11): `studio/pipelines/ai_ad/openai_image.py` (gen / edit / check / quote) plus `gen_influencer.py --provider openai`. It uses an API key in `~/.openai_key`, saved from the Studio sidebar (`/api/openai`, this Mac only). A ChatGPT subscription can't be called from scripts. It's billed per image in USD under `--openai-cap`, with the ledger tag `provider=openai`. The default model is `gpt-image-2.5-sunburst` at 1088×1920, centre-cropped to 1080×1920.
 - MCP servers (Magnific MCP, fal MCP, HeyGen MCP) are **not needed** for this pipeline. Scripts give better cost control. If one is added later, `userMcpServers()` must be extended, because today it only forwards `premiere-pro`.
 
 ---

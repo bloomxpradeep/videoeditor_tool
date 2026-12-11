@@ -15,6 +15,7 @@ import { JobRunner, MODELS, getModel, setModel } from './agent.js';
 import { cancelLogin, currentAccount, logout, refreshAccount, startLogin, submitCode, watchAccount } from './claudeAuth.js';
 import { FONT_DIR, fontFile, installGoogleFont, listFonts, listStyles, styleThumb } from './typography.js';
 import { aiAdPrompt, checkAiAd } from './aiAd.js';
+import { openaiStatus, removeOpenaiKey, saveOpenaiKey } from './openaiKey.js';
 import type { ClientMsg, ServerMsg } from './protocol.js';
 
 const PORT = Number(process.env.STUDIO_PORT || 8787);
@@ -75,6 +76,17 @@ app.post('/api/claude/cancel', onThisMac, (_req, res) => {
   res.json({ ok: true });
 });
 app.post('/api/claude/logout', onThisMac, async (_req, res) => res.json(await logout()));
+
+// OpenAI (GPT Image) key: anyone can see whether it is connected; only this Mac can save or remove it.
+app.get('/api/openai', (_req, res) => res.json(openaiStatus()));
+app.post('/api/openai/key', onThisMac, async (req, res) => {
+  try {
+    res.json(await saveOpenaiKey(String(req.body?.key || '')));
+  } catch (e: any) {
+    res.status(400).json({ error: e.message });
+  }
+});
+app.post('/api/openai/remove', onThisMac, (_req, res) => res.json(removeOpenaiKey()));
 
 // Which Claude model jobs run on; a change applies from each job's next message.
 app.get('/api/model', (_req, res) => res.json({ model: getModel(), models: MODELS }));

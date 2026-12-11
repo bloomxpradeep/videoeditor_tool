@@ -48,6 +48,16 @@ Scripts live in `__PIPELINE__` (Python 3 stdlib). Run them with the job's work f
 2. `gen_influencer.py "$PWD" shots` makes `work/images/shot_<n>.png` (FLUX.2 Klein, about 40 cr each). The sheet and the product photo are the references.
    - **Gate 3:** show the stills and check that the product label and logo are right and there's no text garbage. Remake single shots by number: `gen_influencer.py "$PWD" shots 3`.
 
+### 2b. GPT Image (OpenAI): any still, opt-in
+Use it when the editor asks for GPT/OpenAI images, or approves it as the image provider. It's also the best pick for text in the image: poster, thumbnail and CTA cards, and product shots where the label must stay readable. Mystic + style reference stays the pick for Pixar-style or ref-matched scenes.
+- The key is in `~/.openai_key`; the editor connects it in the Studio sidebar ("Connect OpenAI"). `python3 __PIPELINE__/openai_image.py check` is a free key check.
+- **Cost is in USD, billed per image:** about $0.02 low, $0.06 medium (default), $0.15 high, from `openai_image.py quote --quality Q --n N`. Show the $ total in the approval card and pass the approved amount as `--openai-cap`.
+- Influencer: `gen_influencer.py "$PWD" sheet|shots --provider openai --openai-cap <USD> [--openai-quality medium]`. Shots go through edit with the same references (the sheet + the product photo).
+- Any other still: `python3 __PIPELINE__/openai_image.py "$PWD" gen --prompt "..." --out work/images/<name>.png --openai-cap <USD>`, or `edit ... --ref <photo> [--ref ...]` for re-shoots from the real product photo ("image 1" in the prompt is the first ref; say "keep the label and logo exactly").
+  - Defaults: 9:16 at 1080×1920. Also `--aspect 16:9|1:1|4:5`. `--transparent` gives a PNG with alpha for stickers and text elements.
+- Text cards: put the exact words in quotes in the prompt and keep Hinglish in Latin script. Check the spelling before using a card.
+- A content-policy refusal costs nothing. Reword the prompt; never resend the same one. The ledger tag is `provider=openai` (cents), and there are no retries.
+
 ### 3. Voice (ElevenLabs)
 - **First AI ad (no voice saved in memory yet):** run `tts.py "$PWD" --voices ID1,ID2,ID3`. Copy the test files to `exports/` so the editor can play them, and save their pick to the shared memory.
   - Match the voice to the persona's gender.
@@ -128,7 +138,8 @@ Scripts live in `__PIPELINE__` (Python 3 stdlib). Run them with the job's work f
   - OpenArt has no speaker model.
   - Otherwise, offer a Magnific top-up or the credit-free local SadTalker route.
 - **Stills never come from Higgsfield or OpenArt.** With no Magnific credits, stills use the credit-free local route.
-- Each provider has its own currency and cap. Ledger tags are `provider=higgsfield` (cents), `provider=heygen` (cents) and `provider=openart` (credits). No retries.
+- With an editor-approved `--openai-cap`, stills can also come from GPT Image (see 2b).
+- Each provider has its own currency and cap. Ledger tags are `provider=higgsfield` (cents), `provider=heygen` (cents), `provider=openai` (cents) and `provider=openart` (credits). No retries.
 
 ## Dry run
 `AI_AD_DRY_RUN=1` with any script makes no network calls. You get mock tasks, grey placeholder media and `[DRY]` ledger lines. Use it to test changes to the pipeline.

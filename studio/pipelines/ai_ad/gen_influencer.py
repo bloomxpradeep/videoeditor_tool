@@ -5,6 +5,8 @@ usage:
   python3 gen_influencer.py <workdir> shots [n ...]       -> work/images/shot_<n>.png            (FLUX.2 Klein, ~40 cr each)
       no numbers = every line except broll_mode "input". Existing shot files are skipped (delete one to remake it).
   add --dry-run for placeholders, --cap N / --video-extra N to change the budget.
+  --provider openai --openai-cap <approved USD> [--openai-quality medium] [--openai-model ...]: GPT Image instead of
+      Magnific for the sheet (generate) and the shots (edit with the same references). ~$0.06/image at medium.
 
 Persona comes from script.json "persona": a FICTIONAL person (age, look, setting). Never a real person or creator.
 Consistency: every shot passes the character sheet (input_image) and the best product photo (input_image_2) as references.
@@ -16,6 +18,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import magnific as M  # noqa: E402
+import openai_image as O  # noqa: E402
 
 STYLE = ("Photorealistic vertical 9:16 smartphone-creator ad photo, natural skin texture, soft flattering light, "
          "premium Indian lifestyle look. No text, no letters, no watermark, no logo overlays.")
@@ -27,6 +30,23 @@ def opts():
     cap = int(a[a.index("--cap") + 1]) if "--cap" in a else 1000
     vx = int(a[a.index("--video-extra") + 1]) if "--video-extra" in a else 300
     return cap, vx
+
+
+def provider():
+    a = sys.argv
+    p = a[a.index("--provider") + 1] if "--provider" in a else "magnific"
+    if p not in ("magnific", "openai"):
+        raise SystemExit("gen_influencer.py --provider is magnific (default) or openai")
+    if p == "openai" and "--openai-cap" not in a and not M.dry_run():
+        raise SystemExit("--provider openai needs --openai-cap <approved USD> (python3 openai_image.py quote)")
+    return p
+
+
+def openai_opts():
+    a = sys.argv
+    return {"cap_usd": float(a[a.index("--openai-cap") + 1]) if "--openai-cap" in a else 0.0,
+            "quality": a[a.index("--openai-quality") + 1] if "--openai-quality" in a else "medium",
+            "model_name": a[a.index("--openai-model") + 1] if "--openai-model" in a else O.MODEL}
 
 
 def product_photo(wd):
@@ -45,6 +65,12 @@ def sheet(wd, s):
     prompt = (f"Character reference photo of a fictional person: {s['persona']}. Chest-up, facing the camera, relaxed natural smile, "
               "neutral even soft studio light, plain light grey background, sharp focus on the face, realistic Indian features. "
               "An original, invented person who does not resemble any celebrity or real creator. No text, no logo.")
+    if provider() == "openai":
+        try:
+            O.generate(wd, prompt + " Photorealistic photo, natural skin texture.", out, "influencer_sheet", **openai_opts())
+            return "influencer_sheet: ok (openai) -> work/images/influencer_sheet.png"
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            return f"influencer_sheet: FAILED {e}"
     body = {"prompt": prompt, "aspect_ratio": "social_story_9_16", "resolution": "2k", "model": "realism"}
     try:
         tid = M.submit(wd, "mystic", body, "influencer_sheet", M.MODELS["mystic"]["cr"], cap, vx)
@@ -70,6 +96,13 @@ def shot(wd, s, i, refs):
     else:
         scene = (f"The product from image 1, exactly as it looks (same shape, colour, label and logo; do not redraw the label). "
                  f"{l.get('broll_prompt', '')}")
+    if provider() == "openai":
+        try:
+            O.edit(wd, scene + LAYOUT + " " + STYLE, [sheet_png, prod_png] if person else [prod_png], out, f"shot_{i}",
+                   **openai_opts())
+            return f"shot_{i}: ok (openai) -> work/images/shot_{i}.png"
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            return f"shot_{i}: FAILED {e}"
     body = {"prompt": scene + LAYOUT + " " + STYLE, "aspect_ratio": "social_story_9_16", "resolution": "2k", "output_format": "png"}
     if M.dry_run():
         body["input_image"] = "<b64>"

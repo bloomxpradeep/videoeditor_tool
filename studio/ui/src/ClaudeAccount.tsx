@@ -47,6 +47,58 @@ function ModelPicker() {
   );
 }
 
+// OpenAI API key for GPT Image generation. The key is checked and saved on the studio Mac; it never comes back here.
+function OpenAIBox() {
+  const [st, setSt] = useState<{ connected: boolean; hint?: string } | null>(null);
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const load = () =>
+    fetch('/api/openai')
+      .then((r) => r.json())
+      .then(setSt)
+      .catch(() => {});
+  useEffect(() => {
+    load();
+  }, []);
+  const act = (p: Promise<unknown>) => {
+    setErr('');
+    setBusy(true);
+    p.then(load)
+      .catch((e) => setErr(e.message))
+      .finally(() => setBusy(false));
+  };
+  if (!st) return null;
+  return (
+    <div className="small openai-box">
+      {st.connected ? (
+        <>
+          <span className="ok-dot" /> OpenAI images: <strong>connected</strong>
+          {st.hint && <span className="muted"> · key {st.hint}</span>}{' '}
+          <button className="ghost small" disabled={busy} onClick={() => confirm('Remove the OpenAI key from this Mac?') && act(post('/api/openai/remove'))}>
+            Remove
+          </button>
+        </>
+      ) : (
+        <form
+          className="newjob"
+          onSubmit={(e) => {
+            e.preventDefault();
+            act(post('/api/openai/key', { key }).then(() => setKey('')));
+          }}
+        >
+          <small>OpenAI images (GPT Image): paste an API key from platform.openai.com/api-keys. Billed per image.</small>
+          <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-…" autoComplete="off" />
+          <button className="primary" type="submit" disabled={busy || !key.trim()}>
+            {busy ? 'Checking…' : 'Connect OpenAI'}
+          </button>
+        </form>
+      )}
+      {err && <div className="err">{err}</div>}
+    </div>
+  );
+}
+
 // Sidebar footer: which Claude account jobs run under on this Mac, with sign in / sign out.
 export function ClaudeAccountBox({ account }: { account: ClaudeAccount }) {
   const [code, setCode] = useState('');
@@ -106,6 +158,7 @@ export function ClaudeAccountBox({ account }: { account: ClaudeAccount }) {
             {account.plan && <span className="muted"> · {account.plan}</span>}
           </div>
           <ModelPicker />
+          <OpenAIBox />
           <button className="ghost small" onClick={() => confirm('Sign this Mac out of Claude? Jobs stop working until someone signs in again.') && run(post('/api/claude/logout'))}>
             Sign out
           </button>
