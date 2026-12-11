@@ -47,6 +47,11 @@ function limitHint(message: string): string {
 }
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
 
+const WINDOWS_NOTE =
+  process.platform === 'win32'
+    ? '\n- This studio computer runs Windows. Run Python as `python` (or `py -3`), not `python3`, even where a skill or script docs say python3. Use forward slashes or quoted Windows paths in Bash; ffmpeg/ffprobe must be on PATH. After Effects is driven by ae_run.py through AfterFX.exe.'
+    : '';
+
 const STUDIO_PROMPT = `You are running inside Reel Studio, a browser chat app that video editors use instead of the terminal.
 - The editor cannot see tool output or the terminal. Say in plain words what you did and where outputs were written (paths relative to the work folder).
 - When a decision is genuinely the editor's, ask with AskUserQuestion; it shows as clickable cards in their chat.
@@ -54,11 +59,11 @@ const STUDIO_PROMPT = `You are running inside Reel Studio, a browser chat app th
 - A "Typography" block comes from the editor's text panel: follow it exactly. Its fonts are installed in ~/Library/Fonts; set them in AE by the PostScript names given.
 - API keys live in single-line files, not env vars: ElevenLabs in ~/.elevenlabs_key (header xi-api-key), Magnific in ~/.magnific_key (header x-magnific-api-key; it also runs Mystic images and Kling image-to-video). Read them inside your scripts and never print them. If a file is missing, ask the editor to create it. ~/.r2_key is JSON (account_id, access_key_id, secret_access_key, bucket) for the Cloudflare R2 bucket that gives lip-sync models temporary public links. Higgsfield (~/.higgsfield_key, one line KEY_ID:KEY_SECRET, header "Authorization: Key ID:SECRET") and the OpenArt CLI (~/.local/bin/openart, login kept in ~/.openart/) are only editor-approved fallbacks for AI video / AI speaker when Magnific has no credits, as the ai-product-ad skill describes. HeyGen (~/.heygen_key, header X-Api-Key) is an opt-in AI speaker (Avatar 6 lip-sync to our own voice), used only with an editor-approved USD cap. Pixabay (~/.pixabay_key, query param key=) is the free stock B-roll fallback when Magnific stock has no good match or no API access: use studio/pipelines/ai_ad/pixabay.py (search / get; it caches searches 24 h and writes a credit sidecar). Download only the clips you pick; most Pixabay clips are 16:9, so prefer portrait hits or crop to 9:16. OpenAI GPT Image (~/.openai_key, connected from the Studio sidebar; billed per image, about $0.06 at medium) makes any still: scenes, faces, product re-shoots from the real product photo as a reference, and text/poster/CTA cards (it renders text well). Use studio/pipelines/ai_ad/openai_image.py (check / quote / gen / edit, 9:16 1080x1920 by default) and only with an editor-approved USD cap (--openai-cap).
 - For a product URL -> AI ad / AI video request (including messages that start with "Generate AI Video"), use the ai-product-ad skill and its scripts; never skip its approval gates or credit cap.
-- Every wait loop must also exit when the process it waits on is gone, and have a max-time cap; never wait only on log text (aerender can finish without writing "Total Time Elapsed"). Don't test \`pgrep -f name\` inside a loop whose own command contains that name, since it matches itself forever: wait on a saved PID with \`kill -0 $PID\`, or write the pattern as \`[n]ame\`.`;
+- Every wait loop must also exit when the process it waits on is gone, and have a max-time cap; never wait only on log text (aerender can finish without writing "Total Time Elapsed"). Don't test \`pgrep -f name\` inside a loop whose own command contains that name, since it matches itself forever: wait on a saved PID with \`kill -0 $PID\`, or write the pattern as \`[n]ame\`.${WINDOWS_NOTE}`;
 
 // Bash commands that run without asking: the media toolchain used in every edit, plus read-only shell basics.
 const SAFE_BASH = new Set([
-  'ffmpeg', 'ffprobe', 'python', 'python3', 'osascript', 'aerender', 'whisper', 'sips', 'ls', 'cat', 'head', 'tail',
+  'ffmpeg', 'ffprobe', 'python', 'python3', 'py', 'osascript', 'aerender', 'whisper', 'sips', 'ls', 'cat', 'head', 'tail',
   'wc', 'grep', 'find', 'mkdir', 'cp', 'echo', 'cd', 'pwd', 'stat', 'file', 'du', 'sed', 'awk', 'sort', 'uniq',
   'date', 'sleep', 'test', 'true', 'for', 'do', 'done', 'if', 'then', 'fi', 'printf', 'node', 'mdls', 'open',
 ]);

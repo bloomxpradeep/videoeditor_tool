@@ -40,6 +40,21 @@ npm run studio:dev    # hot-reload UI on :5173 for working on Studio itself
 npm run studio:lan    # also open it to other Macs on the same network
 ```
 
+## Windows
+
+Needs Node, Git (Git Bash), Python 3 (`python` on PATH), ffmpeg/ffprobe on PATH, and Premiere with the MCP panel
+(`scripts/install-windows.ps1`).
+
+```
+git pull
+cd studio && npm install        # after every pull that changes packages
+bash ../scripts/install-studio-skills.sh   # in Git Bash: installs the AI-ad skill (python, not python3)
+npm run start                   # http://localhost:8787  (npm run lan:win to open it to the network)
+```
+
+On first open, pick the **Studio folder** in the sidebar (e.g. `D:\ReelStudio`). New jobs go to
+`<Studio folder>\<job>\input, work, exports`, and Studio's own data to `<Studio folder>\_studio`.
+
 ## Use from another Mac on the same network
 
 Nothing has to be installed on the other Mac; it only needs a browser. Claude, Premiere, After Effects, the API keys and fonts all stay on the studio Mac.

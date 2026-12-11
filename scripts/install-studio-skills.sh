@@ -19,6 +19,11 @@ for src in "$REPO_ROOT"/studio/skills/*/; do
   cp -R "$src/." "$dest/"
   # '#' as the sed delimiter: the path has slashes; escape any '#' or '&' in it
   esc="$(printf '%s' "$PIPELINE" | sed 's/[#&\\]/\\&/g')"
-  sed -i '' "s#__PIPELINE__#$esc#g" "$dest/SKILL.md"
+  # -i.bak works with both BSD sed (macOS) and GNU sed (Git Bash on Windows); drop the backup after
+  sed -i.bak "s#__PIPELINE__#$esc#g" "$dest/SKILL.md" && rm -f "$dest/SKILL.md.bak"
+  # Windows (Git Bash): Python is `python` there, not `python3`
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*)
+    sed -i.bak 's/python3 /python /g' "$dest/SKILL.md" && rm -f "$dest/SKILL.md.bak" ;;
+  esac
   echo "  skill $name -> ~/.claude/skills/$name"
 done

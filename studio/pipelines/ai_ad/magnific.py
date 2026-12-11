@@ -216,13 +216,58 @@ def load_script(workdir):
     return json.load(open(p))
 
 
+# --- images: macOS sips when it's there (handles HEIC), else ffmpeg (Windows/Linux) ---
+
+def img_convert(src, dst, max_px=None, jpeg_quality=88):
+    """Convert src to dst's format (.png/.jpg), shrinking the long edge to max_px if given. Raises on failure."""
+    jpeg = dst.lower().endswith((".jpg", ".jpeg"))
+    if shutil.which("sips"):
+        cmd = ["sips", "-s", "format", "jpeg" if jpeg else "png"]
+        if jpeg:
+            cmd += ["-s", "formatOptions", str(jpeg_quality)]
+        if max_px:
+            cmd += ["-Z", str(max_px)]
+        subprocess.run(cmd + [src, "--out", dst], check=True, capture_output=True)
+        return dst
+    vf = f"scale='min(iw,{max_px})':'min(ih,{max_px})':force_original_aspect_ratio=decrease" if max_px else "null"
+    q = ["-q:v", str(max(2, min(31, round((100 - jpeg_quality) / 4))))] if jpeg else []
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-vf", vf, "-frames:v", "1", "-update", "1", *q, dst],
+                   check=True, capture_output=True)
+    return dst
+
+
+def img_size(path):
+    """(width, height) of an image."""
+    if shutil.which("sips"):
+        out = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", path], capture_output=True, text=True).stdout
+        dims = [int(l.split()[-1]) for l in out.splitlines() if "pixel" in l]
+    else:
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                              "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip()
+        dims = [int(x) for x in out.split(",")[:2]] if out else []
+    if len(dims) != 2:
+        raise RuntimeError(f"can't read the size of {path}")
+    return dims[0], dims[1]
+
+
+def img_crop_center(path, w, h):
+    """Centre-crop an image in place to w x h."""
+    if shutil.which("sips"):
+        subprocess.run(["sips", "--cropToHeightWidth", str(h), str(w), path], check=True, capture_output=True)
+        return
+    tmp = path + ".crop" + os.path.splitext(path)[1]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vf", f"crop={w}:{h}", "-frames:v", "1", "-update", "1", tmp],
+                   check=True, capture_output=True)
+    os.replace(tmp, path)
+
+
 def jpeg_b64(path, max_px=1536, max_bytes=8_000_000):
-    """Image -> base64 JPEG (sips resize), for Magnific inputs that take base64."""
+    """Image -> base64 JPEG (resized), for inputs that take base64."""
     import base64, tempfile
-    tmp = tempfile.mktemp(suffix=".jpg")
+    fd, tmp = tempfile.mkstemp(suffix=".jpg")
+    os.close(fd)
     try:
-        subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "88", "-Z", str(max_px), path, "--out", tmp],
-                       check=True, capture_output=True)
+        img_convert(path, tmp, max_px, 88)
         data = open(tmp, "rb").read()
     finally:
         if os.path.exists(tmp):

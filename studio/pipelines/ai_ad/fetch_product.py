@@ -12,19 +12,24 @@ details.json:
 Editor uploads in input/ (jpg/png/webp) are added as product photos too, and come first.
 Writes work/product/page.json, page.md, product_<n>.png (and logo.png).
 """
-import json, os, shutil, subprocess, sys, urllib.request
+import json, os, shutil, sys, urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import magnific as M  # noqa: E402  (image helpers: sips on macOS, ffmpeg elsewhere)
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 IMG = (".jpg", ".jpeg", ".png", ".webp", ".avif", ".heic")
 
 
 def to_png(src, dst):
-    r = subprocess.run(["sips", "-s", "format", "png", src, "--out", dst], capture_output=True)
-    if r.returncode != 0 or not os.path.exists(dst):
+    try:
+        M.img_convert(src, dst)
+        dims = list(M.img_size(dst))
+    except Exception:  # noqa: BLE001 - unreadable or unsupported image: skip it
         return None
-    w = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", dst], capture_output=True, text=True).stdout
-    dims = [int(l.split()[-1]) for l in w.splitlines() if "pixel" in l]
-    if dims and min(dims) < 300:
+    if not os.path.exists(dst):
+        return None
+    if min(dims) < 300:
         os.remove(dst)
         return None
     return dims

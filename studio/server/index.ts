@@ -22,6 +22,8 @@ import type { ClientMsg, ServerMsg, StudioFolder } from './protocol.js';
 const PORT = Number(process.env.STUDIO_PORT || 8787);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIST = path.join(HERE, '../ui/dist');
+// `--lan` is the Windows-friendly spelling of STUDIO_HOST=0.0.0.0 (npm run lan:win).
+if (process.argv.includes('--lan') && !process.env.STUDIO_HOST) process.env.STUDIO_HOST = '0.0.0.0';
 const LAN = !!process.env.STUDIO_HOST && !['127.0.0.1', '::1', 'localhost'].includes(process.env.STUDIO_HOST);
 const PASSCODE_FILE = path.join(os.homedir(), '.studio_passcode');
 
@@ -199,7 +201,16 @@ app.get('/api/jobs/:id/zip', (req, res) => {
   const items = fs.readdirSync(meta.workdir).filter((n) => n === 'exports' || n.toLowerCase().endsWith('.prproj'));
   if (!items.length) return res.status(404).json({ error: 'Nothing to download yet' });
   res.attachment(`${path.basename(meta.workdir)}.zip`);
-  const zip = spawn('zip', ['-r', '-1', '-q', '-', ...items, '-x', '*/.*'], { cwd: meta.workdir });
+  // Windows has no `zip`, but its own tar.exe (bsdtar, Windows 10+) writes zip; call it by full path so Git's GNU tar
+  // (which can't) never runs instead.
+  const zip =
+    process.platform === 'win32'
+      ? spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['--format', 'zip', '-cf', '-', '--exclude', '.*', ...items], {
+          cwd: meta.workdir,
+          windowsHide: true,
+        })
+      : spawn('zip', ['-r', '-1', '-q', '-', ...items, '-x', '*/.*'], { cwd: meta.workdir });
+  zip.on('error', () => res.end());
   zip.stdout.pipe(res);
   res.on('close', () => zip.kill());
 });
@@ -317,9 +328,9 @@ function lanAddresses() {
     .map((a) => a!.address);
 }
 
-// `npm run studio` lands the editor straight in the app; STUDIO_NO_OPEN=1 for dev restarts.
+// `npm run studio` lands the editor straight in the app; --no-open (or STUDIO_NO_OPEN=1) for dev restarts.
 function openBrowser() {
-  if (process.env.STUDIO_NO_OPEN === '1') return;
+  if (process.env.STUDIO_NO_OPEN === '1' || process.argv.includes('--no-open')) return;
   const url = `http://localhost:${PORT}`;
   const [cmd, args] =
     process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];

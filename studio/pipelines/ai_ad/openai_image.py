@@ -15,7 +15,7 @@ Docs: developers.openai.com/api/docs/guides/image-generation + api-reference/ima
   gpt-image-2 / 2.5-*; 2.6 is not named there yet, so 2.6 stays off until a real test.
 - Edits take up to 16 reference images as JSON {"images": [{"image_url": "data:..."}]}.
 - Response: data[].b64_json + usage tokens. Prices per 1M tokens: text in $5, image in $8, image out $30.
-Python 3 stdlib only (+ macOS sips for crops).
+Python 3 stdlib only (+ sips on macOS or ffmpeg elsewhere, for crops).
 
 usage:
   python3 openai_image.py check                                       free: key works? model available?
@@ -123,15 +123,14 @@ def check_cap(workdir, cents, cap_usd):
 
 
 def _ref_url(path):
-    """Reference image -> data URL. PNG under 10 MB goes as is (keeps alpha); anything else as a sips JPEG."""
+    """Reference image -> data URL. PNG under 10 MB goes as is (keeps alpha); anything else as a JPEG."""
     if path.lower().endswith(".png") and os.path.getsize(path) < 10_000_000:
         return "data:image/png;base64," + base64.b64encode(open(path, "rb").read()).decode()
     return "data:image/jpeg;base64," + M.jpeg_b64(path, max_px=2048)
 
 
 def _crop(path, final):
-    w, h = final
-    subprocess.run(["sips", "--cropToHeightWidth", str(h), str(w), path], check=True, capture_output=True)
+    M.img_crop_center(path, *final)
 
 
 def _run(workdir, endpoint, body, out, label, cents, cap_usd, final):
@@ -182,7 +181,7 @@ def _run(workdir, endpoint, body, out, label, cents, cap_usd, final):
     if body["size"] != f"{final[0]}x{final[1]}":
         _crop(tmp, final)
     if not out.lower().endswith(".png"):  # e.g. .jpg wanted
-        subprocess.run(["sips", "-s", "format", "jpeg", tmp, "--out", out], check=True, capture_output=True)
+        M.img_convert(tmp, out)
         os.remove(tmp)
     else:
         os.replace(tmp, out)
