@@ -19,7 +19,9 @@ MODELS = {
     # FLUX.2 Klein: up to 4 base64 reference images (input_image, input_image_2..4), aspect_ratio social_story_9_16, resolution 1k/2k.
     # Credit price not in the docs: 40 is a guess; correct it after the first real task.
     "flux-klein":  {"path": "/v1/ai/text-to-image/flux-2-klein", "unit": "image", "cr": 40, "verified": True},
-    "kling-2.6":   {"path": "/v1/ai/image-to-video/kling-v2-6-pro", "unit": "clip5s", "cr": 325, "verified": True},
+    # Kling 2.6: create on .../kling-v2-6-pro, but task status lives on .../kling-v2-6/<id> (the -pro path 404s).
+    "kling-2.6":   {"path": "/v1/ai/image-to-video/kling-v2-6-pro", "poll_path": "/v1/ai/image-to-video/kling-v2-6",
+                    "unit": "clip5s", "cr": 325, "verified": True},
     "kling-2.5":   {"path": "/v1/ai/image-to-video/kling-v2-5-pro", "unit": "clip5s", "cr": 325, "verified": True},
     "omnihuman":   {"path": "/v1/ai/video/omni-human-1-5", "unit": "second", "cr": 30, "verified": True,
                     "note": "image_url + audio_url must be public URLs (use r2.py); 720p max 60 s, 1080p max 30 s audio"},
@@ -69,7 +71,7 @@ def kind_of(name):
 
 
 def provider_of(line):
-    """Ledger lines carry provider=openart for OpenArt tasks; untagged lines are Magnific."""
+    """Ledger lines carry provider=<name> (openart, higgsfield, heygen, openai); untagged lines are Magnific."""
     for tok in line.split():
         if tok.startswith("provider="):
             return tok[len("provider="):]
@@ -159,7 +161,7 @@ def poll(workdir, name, tid, label, max_s=900):
     if dry_run():
         ledger(workdir, f"{name} {label} task {tid} COMPLETED")
         return [f"dry://{name}/{label}"]
-    path = MODELS[name]["path"]
+    path = MODELS[name].get("poll_path", MODELS[name]["path"])
     end = time.time() + max_s
     while time.time() < end:
         time.sleep(5)
@@ -245,7 +247,8 @@ def indices(args, default):
         elif a.startswith("--"):
             skip = a in ("--cap", "--video-extra", "--voice", "--voices", "--mood", "--music-db",
                           "--provider", "--openart-cap", "--openart-model", "--resolution",
-                          "--higgsfield-cap", "--higgsfield-model", "--heygen-cap", "--heygen-model")  # flags that take a value
+                          "--higgsfield-cap", "--higgsfield-model", "--heygen-cap", "--heygen-model",
+                          "--openai-cap", "--openai-quality", "--openai-model")  # flags that take a value
         elif a.isdigit():
             nums.append(int(a))
     return nums or list(default)

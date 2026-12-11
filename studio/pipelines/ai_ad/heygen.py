@@ -112,8 +112,11 @@ SPEAKER_PROMPT = ("The person talks naturally to the camera, accurate lip moveme
                   "background, stable camera.")
 
 
-def speaker(workdir, image, wav, out, label, cap_usd, model=MODEL, max_s=1200):
-    """Shot still + our voice -> lip-synced talking clip, 1080x1920. Length follows the audio."""
+def speaker(workdir, image, wav, out, label, cap_usd, model=MODEL, max_s=1200, size=(1080, 1920),
+            prompt=None, expressiveness="less"):
+    """Shot still + our voice -> lip-synced talking clip, 1080x1920 (size=(1920, 1080) for 16:9). Length follows the audio.
+    prompt: a line's own motion_prompt (emotion/acting, max 1,200 chars), else SPEAKER_PROMPT.
+    expressiveness: "default" or "less" (the only values Avatar 6 takes)."""
     secs = 4.0 if M.dry_run() else M.duration(wav)
     if model not in RATES:
         raise SystemExit(f"unknown HeyGen model {model}; use one of {', '.join(RATES)}")
@@ -127,8 +130,8 @@ def speaker(workdir, image, wav, out, label, cap_usd, model=MODEL, max_s=1200):
         body = {"model": model,
                 "reference_images": [{"type": "asset_id", "asset_id": upload(image)}],
                 "audio": {"type": "asset_id", "asset_id": upload(wav)},
-                "resolution": "1080p", "output_width": 1080, "output_height": 1920,
-                "motion_prompt": SPEAKER_PROMPT, "motion_expressiveness": "less"}
+                "resolution": "1080p", "output_width": size[0], "output_height": size[1],
+                "motion_prompt": (prompt or SPEAKER_PROMPT)[:1200], "motion_expressiveness": expressiveness}
         try:
             r = _req("POST", "/v3/models/avatars", body)
         except Exception as e:  # noqa: BLE001 - log and stop, never retry a paid create

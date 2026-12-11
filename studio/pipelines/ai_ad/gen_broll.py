@@ -52,7 +52,8 @@ def run(wd, s, i, cap, vx, provider="magnific", oa_cap=0, oa_model=OA.DEFAULT_BR
         except Exception as e:  # noqa: BLE001
             return f"broll_{i}: FAILED (OpenArt) {e}"
     body = {"image": "<b64>" if M.dry_run() else M.jpeg_b64(img, 1536), "prompt": (l.get("broll_prompt") or "") + MOTION,
-            "negative_prompt": NEG, "duration": "5", "cfg_scale": 0.5, "aspect_ratio": "social_story_9_16", "generate_audio": False}
+            "negative_prompt": NEG, "duration": "5", "cfg_scale": 0.5, "generate_audio": False,
+            "aspect_ratio": "widescreen_16_9" if s.get("format", {}).get("aspect") == "16:9" else "social_story_9_16"}
     try:
         tid = M.submit(wd, MODEL, body, f"broll_{i}", M.MODELS[MODEL]["cr"], cap, vx)
         M.download(M.poll(wd, MODEL, tid, f"broll_{i}", 1200)[0], out)

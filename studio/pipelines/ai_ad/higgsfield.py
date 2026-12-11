@@ -75,6 +75,8 @@ def usd_per_s(name, with_video_input=False):
     if "With video input" in desc and not with_video_input:
         desc = desc.split("With video input")[0]
     hit = re.search(re.escape(m["res"]) + r":\s*\$([0-9]+(?:\.[0-9]+)?)", desc)
+    if not hit:  # 2026-12 wording: "... at 720p: audio off (sound=off): $0.0714; audio on ...": first price after the res
+        hit = re.search(re.escape(m["res"]) + r"[^$]{0,80}?\$([0-9]+(?:\.[0-9]+)?)", desc)
     if not hit:
         raise RuntimeError(f"no {m['res']} rate in the Higgsfield estimate for {name}: {desc[:200]}")
     return float(hit.group(1))

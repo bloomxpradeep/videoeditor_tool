@@ -135,7 +135,11 @@ def speaker_heygen(wd, i, cap, model=HG.MODEL):
     if secs > 8.05:
         return f"talk_{i}: voice is {secs:.1f}s; talking shots must be <= 8 s (split the line)"
     try:
-        HG.speaker(wd, img, wav, out, f"talk_{i}", cap, model)
+        s = M.load_script(wd)
+        l = s["lines"][i]
+        wide = s.get("format", {}).get("aspect") == "16:9"
+        HG.speaker(wd, img, wav, out, f"talk_{i}", cap, model, size=(1920, 1080) if wide else (1080, 1920),
+                   prompt=l.get("motion_prompt"), expressiveness=l.get("motion_expressiveness", "less"))
         return f"talk_{i}: ok (HeyGen {model}) -> work/motion/talk_{i}.mp4 ({secs:.1f}s, ~${HG.quote_cents(secs, model) / 100:.2f})"
     except Exception as e:  # noqa: BLE001
         return f"talk_{i}: FAILED (HeyGen) {e}"
