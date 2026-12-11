@@ -9,7 +9,13 @@ import path from 'node:path';
 const WIN = process.platform === 'win32';
 const POINTER = path.join(os.homedir(), '.reel_studio.json');
 
-export const defaultRoot = () => (WIN ? path.join(os.homedir(), 'Videos', 'ReelStudio') : path.join(os.homedir(), 'Movies'));
+/** Mac: ~/Movies. Windows: ~/Videos/ReelStudio on a fresh install, but ~/Movies when an older Studio already keeps its
+ *  data in ~/Movies/_studio, so an update never hides existing jobs (picking a new folder then copies them across). */
+export function defaultRoot(): string {
+  const movies = path.join(os.homedir(), 'Movies');
+  if (!WIN || fs.existsSync(path.join(movies, '_studio'))) return movies;
+  return path.join(os.homedir(), 'Videos', 'ReelStudio');
+}
 
 function readPointer(): string | undefined {
   try {
