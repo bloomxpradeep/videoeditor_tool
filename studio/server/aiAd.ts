@@ -1,6 +1,5 @@
 // "Generate AI Video": turns the sidebar form into a job plus its first message, which runs the ai-product-ad skill.
-import os from 'node:os';
-import path from 'node:path';
+import { aiAdFolder } from './paths.js';
 import type { AiAdRequest } from './protocol.js';
 
 const LANGUAGES = ['Hinglish', 'Hindi', 'English'] as const;
@@ -31,7 +30,7 @@ export function checkAiAd(b: any): AiAdRequest {
       .replace(/^_|_$/g, '')
       .slice(0, 40) || 'product';
   const name = String(b?.name || '').trim() || `AI ad: ${slug.replace(/_/g, ' ')}`;
-  const workdir = String(b?.workdir || '').trim() || path.join(os.homedir(), 'Movies/AI_Ads', slug);
+  const workdir = String(b?.workdir || '').trim() || aiAdFolder(slug);
   return { url, name, workdir, language, style, duration, cap, videoExtra, notes: String(b?.notes || '').trim().slice(0, 2000) };
 }
 

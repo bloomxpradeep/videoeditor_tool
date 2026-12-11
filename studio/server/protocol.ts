@@ -89,10 +89,19 @@ export interface ClaudeAccount {
   login?: { url?: string; error?: string };
 }
 
+/** The user's Studio folder: new jobs go in <root>/<job>, Studio's data in <root>/_studio. */
+export interface StudioFolder {
+  root: string;
+  /** false until the user picks one (first-run banner) */
+  configured: boolean;
+  sep: string;
+}
+
 export type ServerMsg =
   | { type: 'jobs'; jobs: JobMeta[] }
   | { type: 'claude'; account: ClaudeAccount }
   | { type: 'model'; model: string }
+  | { type: 'studioFolder'; folder: StudioFolder }
   | { type: 'history'; jobId: string; events: ChatEvent[] }
   | { type: 'event'; jobId: string; event: ChatEvent }
   | { type: 'status'; jobId: string; status: JobStatus }

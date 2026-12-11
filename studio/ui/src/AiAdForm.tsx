@@ -90,7 +90,7 @@ export function AiAdForm(props: { onCreate: (req: Partial<AiAdRequest>) => Promi
           </label>
           <label>
             Folder
-            <input value={workdir} onChange={(e) => setWorkdir(e.target.value)} placeholder="~/Movies/AI_Ads/<product>" />
+            <input value={workdir} onChange={(e) => setWorkdir(e.target.value)} placeholder="Studio folder › AI_Ads › <product>" />
           </label>
         </>
       )}

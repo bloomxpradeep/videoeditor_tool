@@ -250,3 +250,14 @@ nav { display: flex; flex-direction: column; gap: 4px; }
   .chat { min-height: 70vh; }
   .log, .composer, .chat-head { padding-left: 16px; padding-right: 16px; }
 }
+
+/* Studio folder row + folder browser */
+.studio-folder { margin-top: auto; border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.studio-folder + .account { margin-top: 0; }
+.studio-folder.first-run { border: 1px solid var(--accent); border-radius: 10px; padding: 10px; background: var(--accent-soft); }
+.modal-back { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.folder-browser { width: min(560px, 92vw); max-height: 80vh; }
+.folder-list { overflow: auto; min-height: 160px; max-height: 45vh; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; }
+.folder { background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; padding: 7px 10px; font: inherit; cursor: pointer; }
+.folder:hover { background: var(--accent-soft); }

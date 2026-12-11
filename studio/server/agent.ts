@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { query, type CanUseTool, type McpServerConfig, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { appendEvent, saveJob } from './jobs.js';
+import { isInside, settingsFile, studioRoot } from './paths.js';
 import { refreshAccount } from './claudeAuth.js';
 import type { ChatEvent, JobMeta, JobStatus, ModelOption, Question } from './protocol.js';
 
@@ -16,11 +17,10 @@ export const MODELS: ModelOption[] = [
   { id: 'claude-opus-5-5', label: 'Opus 5.5' },
   { id: 'claude-fable-5-2', label: 'Fable 5.2' },
 ];
-const SETTINGS_FILE = path.join(os.homedir(), 'Movies/_studio/settings.json');
 
 function readSettings(): Record<string, any> {
   try {
-    return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    return JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
   } catch {
     return {};
   }
@@ -34,8 +34,8 @@ export function getModel(): string {
 
 export function setModel(model: string) {
   if (!MODELS.some((m) => m.id === model)) throw new Error(`Unknown model: ${model}`);
-  fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...readSettings(), model }, null, 2));
+  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+  fs.writeFileSync(settingsFile(), JSON.stringify({ ...readSettings(), model }, null, 2));
 }
 
 const LIMIT_RE = /usage limit|rate.?limit|limit reached|429|quota/i;
@@ -239,8 +239,8 @@ export class JobRunner {
       return { behavior: 'allow', updatedInput: input };
     }
     const filePath = typeof input.file_path === 'string' ? path.resolve(input.file_path) : '';
-    const inside = (dir: string) => filePath.startsWith(dir + path.sep);
-    if (['Write', 'Edit', 'NotebookEdit'].includes(toolName) && [this.meta.workdir, path.join(os.homedir(), 'Movies'), SHARED_MEMORY].some(inside)) {
+    const inside = (dir: string) => !!filePath && filePath !== dir && isInside(filePath, dir);
+    if (['Write', 'Edit', 'NotebookEdit'].includes(toolName) && [this.meta.workdir, studioRoot(), SHARED_MEMORY].some(inside)) {
       return { behavior: 'allow', updatedInput: input };
     }
     if (toolName === 'Bash' && bashIsSafe(String(input.command || ''))) {

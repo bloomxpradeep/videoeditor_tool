@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { AiAdRequest, ClaudeAccount, JobMeta, JobStatus } from '../../server/protocol';
 import { AiAdForm } from './AiAdForm';
 import { ClaudeAccountBox } from './ClaudeAccount';
+import { FolderBrowser, StudioFolderBox, jobFolderName, useStudioFolder } from './StudioFolder';
 
 const LABEL: Record<JobStatus, string> = {
   idle: 'New',
@@ -22,8 +23,13 @@ export function JobSidebar(props: {
   const [adding, setAdding] = useState(false);
   const [aiAd, setAiAd] = useState(false);
   const [name, setName] = useState('');
-  const [workdir, setWorkdir] = useState('~/Movies/');
+  const [workdir, setWorkdir] = useState(''); // '' = <Studio folder>/<job name>
+  const [browsing, setBrowsing] = useState(false);
   const [err, setErr] = useState('');
+  const folder = useStudioFolder();
+  const root = folder?.root || '';
+  const sep = folder?.sep || '/';
+  const shortDir = (d: string) => (root && d.toLowerCase().startsWith(root.toLowerCase() + sep.toLowerCase()) ? '…' + sep + d.slice(root.length + 1) : d);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -32,7 +38,7 @@ export function JobSidebar(props: {
       await props.onCreate(name.trim(), workdir.trim());
       setAdding(false);
       setName('');
-      setWorkdir('~/Movies/');
+      setWorkdir('');
     } catch (e: any) {
       setErr(e.message);
     }
@@ -66,14 +72,30 @@ export function JobSidebar(props: {
             Name
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Potli Diwali reel" required autoFocus />
           </label>
-          <label>
-            Edit folder
-            <input value={workdir} onChange={(e) => setWorkdir(e.target.value)} placeholder="~/Movies/client/project_edit" required />
-          </label>
           <small>
-            A folder on the studio Mac. Use an existing edit folder to continue a project, or a new path to start one, then drop your
-            footage into the chat.
+            Folder: <strong>{workdir || (root ? root + sep + jobFolderName(name || 'job name') : '…')}</strong>
+            <br />
+            Studio makes input, work and exports inside it; drop your footage into the chat.{' '}
+            <button type="button" className="linkish" onClick={() => setBrowsing(true)}>
+              {workdir ? 'Change folder…' : 'Use a different folder…'}
+            </button>
+            {workdir && (
+              <>
+                {' · '}
+                <button type="button" className="linkish" onClick={() => setWorkdir('')}>
+                  Back to the Studio folder
+                </button>
+              </>
+            )}
           </small>
+          {browsing && (
+            <FolderBrowser
+              title="Folder for this job (an existing edit folder continues that project)"
+              start={workdir || root}
+              onPick={(p) => (setWorkdir(p), setBrowsing(false))}
+              onClose={() => setBrowsing(false)}
+            />
+          )}
           {err && <div className="err">{err}</div>}
           <button className="primary" type="submit">
             Create
@@ -85,11 +107,12 @@ export function JobSidebar(props: {
           <button key={j.id} className={`job ${j.id === props.current ? 'active' : ''}`} onClick={() => props.onPick(j.id)}>
             <span className="job-name">{j.name}</span>
             <span className={`pill ${j.status}`}>{LABEL[j.status]}</span>
-            <span className="job-dir">{j.workdir.replace(/^\/Users\/[^/]+/, '~')}</span>
+            <span className="job-dir" title={j.workdir}>{shortDir(j.workdir)}</span>
           </button>
         ))}
         {!props.jobs.length && !adding && !aiAd && <p className="muted pad">No jobs yet.</p>}
       </nav>
+      <StudioFolderBox folder={folder} />
       <ClaudeAccountBox account={props.account} />
     </aside>
   );

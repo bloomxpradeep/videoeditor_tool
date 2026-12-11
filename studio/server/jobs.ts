@@ -1,21 +1,21 @@
-// Job store: ~/Movies/_studio/jobs/<id>/{meta.json, chat.jsonl}. The edit itself lives in the job's workdir.
+// Job store: <Studio folder>/_studio/jobs/<id>/{meta.json, chat.jsonl}. The edit itself lives in the job's workdir.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import type { ChatEvent, FileEntry, JobMeta } from './protocol.js';
-
-export const JOBS_DIR = process.env.STUDIO_JOBS_DIR || path.join(os.homedir(), 'Movies/_studio/jobs');
+import { defaultJobFolder, isInside, jobsDir, validateFolder } from './paths.js';
 const VIDEO = new Set(['.mp4', '.mov', '.m4v', '.webm']);
 const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 
-fs.mkdirSync(JOBS_DIR, { recursive: true });
+/** The job's folders always exist, whatever the Studio folder is now. */
+export const JOB_SUBDIRS = ['input', 'work', 'exports'];
 
-const jobDir = (id: string) => path.join(JOBS_DIR, id);
+const jobDir = (id: string) => path.join(jobsDir(), id);
 
 export function listJobs(): JobMeta[] {
+  fs.mkdirSync(jobsDir(), { recursive: true });
   return fs
-    .readdirSync(JOBS_DIR)
+    .readdirSync(jobsDir())
     .map((id) => getJob(id))
     .filter((j): j is JobMeta => !!j)
     .sort((a, b) => b.updatedAt - a.updatedAt);
@@ -35,19 +35,14 @@ export function saveJob(meta: JobMeta) {
   fs.writeFileSync(path.join(jobDir(meta.id), 'meta.json'), JSON.stringify(meta, null, 2));
 }
 
-/** "~", "~/x" and the easy typo "~x" all mean the home folder; anything else must already be absolute.
+/** "~/x" means the home folder; anything else must be a full path (any drive, not a system folder).
  *  (A relative path would resolve against the server's cwd, i.e. inside the repo.) */
-export function expandWorkdir(workdir: string): string {
-  const w = workdir.trim();
-  const p = w.startsWith('~') ? path.join(os.homedir(), w.slice(1).replace(/^[/\\]+/, '')) : w;
-  if (!path.isAbsolute(p)) throw new Error('Work folder must start with ~/ or be a full path, e.g. ~/Movies/client/project');
-  return path.resolve(p);
-}
+export const expandWorkdir = (workdir: string) => validateFolder(workdir);
 
-export function createJob(name: string, workdir: string): JobMeta {
-  const abs = expandWorkdir(workdir);
-  if (!abs.startsWith(os.homedir() + path.sep)) throw new Error('Work folder must be inside your home folder');
-  fs.mkdirSync(abs, { recursive: true });
+/** No workdir: <Studio folder>/<job name>. Either way input/, work/ and exports/ are made up front. */
+export function createJob(name: string, workdir?: string): JobMeta {
+  const abs = workdir?.trim() ? expandWorkdir(workdir) : defaultJobFolder(name);
+  for (const sub of JOB_SUBDIRS) fs.mkdirSync(path.join(abs, sub), { recursive: true });
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'job';
   const id = `${slug}-${crypto.randomBytes(3).toString('hex')}`;
   fs.mkdirSync(jobDir(id), { recursive: true });
@@ -75,7 +70,7 @@ export function readEvents(id: string): ChatEvent[] {
 /** Resolve a path the browser asked for; only files inside the job's workdir are served. */
 export function resolveInWorkdir(meta: JobMeta, p: string): string | undefined {
   const abs = path.resolve(meta.workdir, p);
-  return abs === meta.workdir || abs.startsWith(meta.workdir + path.sep) ? abs : undefined;
+  return isInside(abs, meta.workdir) ? abs : undefined;
 }
 
 /** Media in the folders editors care about: exports/, input/, images/, the workdir root, and the AI-ad stills/clips

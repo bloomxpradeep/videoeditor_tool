@@ -5,20 +5,26 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import type { FontFamily, TextStyle } from './protocol.js';
+import { studioRoot, textStylesDir } from './paths.js';
 
-const MOVIES = path.join(os.homedir(), 'Movies');
-const LIB = path.join(MOVIES, '_studio/text_styles');
+// Read once at start. The text-style kit and the reference edits are looked for in the Studio folder first, then in
+// ~/Movies, where the Mac setup kit unpacks them (a folder change copies _studio but not the reference edits).
+const LEGACY = path.join(os.homedir(), 'Movies');
+const pick = (inRoot: string, legacy: string) => (fs.existsSync(inRoot) || !fs.existsSync(legacy) ? inRoot : legacy);
+const MOVIES = pick(path.join(studioRoot(), 'Astro_arun'), path.join(LEGACY, 'Astro_arun')) === path.join(LEGACY, 'Astro_arun') ? LEGACY : studioRoot();
+const LIB = pick(textStylesDir(), path.join(LEGACY, '_studio/text_styles'));
 export const FONT_DIR = process.env.STUDIO_FONT_DIR || path.join(os.homedir(), 'Library/Fonts');
 const THUMBS = path.join(LIB, 'thumbs');
 const STS = `STS library ${path.join(LIB, 'studio_text_styles.jsx').replace(os.homedir(), '~')}`;
 const DEMO = path.join(LIB, 'Style_Demo.mp4');
 const AK360 = path.join(MOVIES, 'sanjeevji/Ak 360 23.mp4');
+const SWITCH_REF = `as in ${path.join(MOVIES, 'sakshiji/sakshiji_switchword/Switch_edit/build_switch.jsx').replace(os.homedir(), '~')}`;
 
 type Style = TextStyle & { src: string; t: number };
 
 // `ref` tells Claude where the look is already built; src/t is the frame used for the card thumbnail.
 const STYLES: Style[] = [
-  { id: 'moon', name: 'Moon Reel', bestFor: 'Bold caps captions, gold keyword, night scenes', ref: 'as in ~/Movies/Astro_arun/Moon_Reel_edit/build_moon_aep.jsx', src: path.join(MOVIES, 'Astro_arun/Moon_Reel_edit/Moon_Reel_final.mp4'), t: 28.5 },
+  { id: 'moon', name: 'Moon Reel', bestFor: 'Bold caps captions, gold keyword, night scenes', ref: `as in ${path.join(MOVIES, 'Astro_arun/Moon_Reel_edit/build_moon_aep.jsx').replace(os.homedir(), '~')}`, src: path.join(MOVIES, 'Astro_arun/Moon_Reel_edit/Moon_Reel_final.mp4'), t: 28.5 },
   { id: 'boxHighlight', name: 'Box highlight', bestFor: 'Talking head, busy clothes', ref: `STS.boxHighlight, ${STS}`, src: DEMO, t: 3.0 },
   { id: 'editorial', name: 'Editorial', bestFor: 'Intros, stock scenes', ref: `STS.editorial, ${STS}`, src: DEMO, t: 7.5 },
   { id: 'multiline', name: 'Multiline lockup', bestFor: 'Key numbers and dates', ref: `STS.multiline, ${STS}`, src: DEMO, t: 11.8 },
@@ -26,8 +32,8 @@ const STYLES: Style[] = [
   { id: 'goldPunch', name: 'Gold punch', bestFor: 'Hooks and warnings', ref: `STS.goldPunch, ${STS}`, src: DEMO, t: 20.6 },
   { id: 'deepGlow', name: 'Deep glow', bestFor: 'Dark or gold stock', ref: `STS.deepGlow, ${STS}`, src: DEMO, t: 25.2 },
   { id: 'behindPerson', name: 'Text behind person', bestFor: 'One big hook word behind the speaker', ref: `STS.behindPerson, ${STS}`, src: DEMO, t: 29.6 },
-  { id: 'pill', name: 'Pill captions', bestFor: 'Small captions at chest height', ref: 'as in ~/Movies/sakshiji/sakshiji_switchword/Switch_edit/build_switch.jsx', src: AK360, t: 24 },
-  { id: 'banner', name: 'Hook banner', bestFor: 'Opening hook on a torn-paper banner', ref: 'as in ~/Movies/sakshiji/sakshiji_switchword/Switch_edit/build_switch.jsx', src: AK360, t: 1 },
+  { id: 'pill', name: 'Pill captions', bestFor: 'Small captions at chest height', ref: SWITCH_REF, src: AK360, t: 24 },
+  { id: 'banner', name: 'Hook banner', bestFor: 'Opening hook on a torn-paper banner', ref: SWITCH_REF, src: AK360, t: 1 },
 ];
 
 export const listStyles = (): TextStyle[] => STYLES.map(({ src: _s, t: _t, ...s }) => s);

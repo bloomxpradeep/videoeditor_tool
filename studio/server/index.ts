@@ -16,7 +16,8 @@ import { cancelLogin, currentAccount, logout, refreshAccount, startLogin, submit
 import { FONT_DIR, fontFile, installGoogleFont, listFonts, listStyles, styleThumb } from './typography.js';
 import { aiAdPrompt, checkAiAd } from './aiAd.js';
 import { openaiStatus, removeOpenaiKey, saveOpenaiKey } from './openaiKey.js';
-import type { ClientMsg, ServerMsg } from './protocol.js';
+import { browse, rootConfigured, setStudioRoot, studioRoot } from './paths.js';
+import type { ClientMsg, ServerMsg, StudioFolder } from './protocol.js';
 
 const PORT = Number(process.env.STUDIO_PORT || 8787);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -88,6 +89,27 @@ app.post('/api/openai/key', onThisMac, async (req, res) => {
 });
 app.post('/api/openai/remove', onThisMac, (_req, res) => res.json(removeOpenaiKey()));
 
+// Studio folder: where new jobs and Studio's own data go. Anyone can see it; only this Mac can change or browse.
+const folderInfo = (): StudioFolder => ({ root: studioRoot(), configured: rootConfigured(), sep: path.sep });
+app.get('/api/studio-folder', (_req, res) => res.json(folderInfo()));
+app.post('/api/studio-folder', onThisMac, (req, res) => {
+  try {
+    const { copied } = setStudioRoot(String(req.body?.root || ''));
+    toAll({ type: 'studioFolder', folder: folderInfo() });
+    toAll({ type: 'jobs', jobs: listJobs() });
+    res.json({ ...folderInfo(), copied });
+  } catch (e: any) {
+    res.status(400).json({ error: e.message });
+  }
+});
+app.get('/api/browse', onThisMac, (req, res) => {
+  try {
+    res.json(browse(String(req.query.path || '') || undefined));
+  } catch (e: any) {
+    res.status(400).json({ error: e.code === 'ENOENT' ? 'That folder does not exist' : e.code === 'EPERM' || e.code === 'EACCES' ? 'No access to that folder' : e.message });
+  }
+});
+
 // Which Claude model jobs run on; a change applies from each job's next message.
 app.get('/api/model', (_req, res) => res.json({ model: getModel(), models: MODELS }));
 app.post('/api/model', (req, res) => {
@@ -135,8 +157,8 @@ app.get('/api/jobs', (_req, res) => res.json(listJobs()));
 app.post('/api/jobs', (req, res) => {
   try {
     const { name, workdir } = req.body || {};
-    if (!name || !workdir) return res.status(400).json({ error: 'name and workdir are required' });
-    const meta = createJob(String(name), String(workdir));
+    if (!String(name || '').trim()) return res.status(400).json({ error: 'Give the job a name' });
+    const meta = createJob(String(name).trim(), workdir ? String(workdir) : undefined);
     toAll({ type: 'jobs', jobs: listJobs() });
     res.json(meta);
   } catch (e: any) {
