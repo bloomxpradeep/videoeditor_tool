@@ -33,6 +33,8 @@ export const dataDir = () => path.join(studioRoot(), '_studio');
 export const jobsDir = () => process.env.STUDIO_JOBS_DIR || path.join(dataDir(), 'jobs');
 export const settingsFile = () => path.join(dataDir(), 'settings.json');
 export const textStylesDir = () => path.join(dataDir(), 'text_styles');
+/** One folder per client: client.json, client.md, brand/, refs/, music/, memory/, history.jsonl */
+export const clientsDir = () => path.join(dataDir(), 'clients');
 
 /** Windows paths are case-insensitive: compare them lower-cased there. */
 const norm = (p: string, win = WIN) => (win ? p.toLowerCase() : p);

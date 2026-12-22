@@ -9,12 +9,16 @@ import { query, type CanUseTool, type McpServerConfig, type Query, type SDKMessa
 import { appendEvent, saveJob } from './jobs.js';
 import { isInside, settingsFile, studioRoot } from './paths.js';
 import { refreshAccount } from './claudeAuth.js';
+import { clientPrompt } from './clients.js';
 import type { ChatEvent, JobMeta, JobStatus, ModelOption, Question } from './protocol.js';
 
-// The model every job runs on, picked in the sidebar (e.g. Fable 5.2 when Opus usage runs out). Saved so it survives
+// The model every job runs on, picked in the sidebar (e.g. Sonnet when Opus usage runs out). Saved so it survives
 // restarts; STUDIO_MODEL only sets the starting default.
 export const MODELS: ModelOption[] = [
+  { id: 'claude-opus-5-6', label: 'Opus 5.6' },
   { id: 'claude-opus-5-5', label: 'Opus 5.5' },
+  { id: 'claude-sonnet-5-6', label: 'Sonnet 5.6' },
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
   { id: 'claude-fable-5-2', label: 'Fable 5.2' },
 ];
 
@@ -42,8 +46,7 @@ const LIMIT_RE = /usage limit|rate.?limit|limit reached|429|quota/i;
 function limitHint(message: string): string {
   if (!LIMIT_RE.test(message)) return message;
   const label = MODELS.find((m) => m.id === getModel())?.label || getModel();
-  const other = MODELS.find((m) => m.id !== getModel())?.label;
-  return `${label} usage limit reached. Switch the model to ${other} in the sidebar and send again.\n(${message})`;
+  return `${label} usage limit reached. Switch to another model or Claude account in the sidebar and send again.\n(${message})`;
 }
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
 
@@ -57,8 +60,8 @@ const STUDIO_PROMPT = `You are running inside Reel Studio, a browser chat app th
 - When a decision is genuinely the editor's, ask with AskUserQuestion; it shows as clickable cards in their chat.
 - Keep progress messages short. Put finished videos in exports/ so they appear in the editor's player.
 - A "Typography" block comes from the editor's text panel: follow it exactly. Its fonts are installed in ~/Library/Fonts; set them in AE by the PostScript names given.
-- API keys live in single-line files, not env vars: ElevenLabs in ~/.elevenlabs_key (header xi-api-key), Magnific in ~/.magnific_key (header x-magnific-api-key; it also runs Mystic images and Kling image-to-video). Read them inside your scripts and never print them. If a file is missing, ask the editor to create it. ~/.r2_key is JSON (account_id, access_key_id, secret_access_key, bucket) for the Cloudflare R2 bucket that gives lip-sync models temporary public links. Higgsfield (~/.higgsfield_key, one line KEY_ID:KEY_SECRET, header "Authorization: Key ID:SECRET") and the OpenArt CLI (~/.local/bin/openart, login kept in ~/.openart/) are only editor-approved fallbacks for AI video / AI speaker when Magnific has no credits, as the ai-product-ad skill describes. HeyGen (~/.heygen_key, header X-Api-Key) is an opt-in AI speaker (Avatar 6 lip-sync to our own voice), used only with an editor-approved USD cap. Pixabay (~/.pixabay_key, query param key=) is the free stock B-roll fallback when Magnific stock has no good match or no API access: use studio/pipelines/ai_ad/pixabay.py (search / get; it caches searches 24 h and writes a credit sidecar). Download only the clips you pick; most Pixabay clips are 16:9, so prefer portrait hits or crop to 9:16. OpenAI GPT Image (~/.openai_key, connected from the Studio sidebar; billed per image, about $0.06 at medium) makes any still: scenes, faces, product re-shoots from the real product photo as a reference, and text/poster/CTA cards (it renders text well). Use studio/pipelines/ai_ad/openai_image.py (check / quote / gen / edit, 9:16 1080x1920 by default) and only with an editor-approved USD cap (--openai-cap).
-- For a product URL -> AI ad / AI video request (including messages that start with "Generate AI Video"), use the ai-product-ad skill and its scripts; never skip its approval gates or credit cap.
+- API keys live in single-line files, not env vars: ElevenLabs in ~/.elevenlabs_key (header xi-api-key), Magnific in ~/.magnific_key (header x-magnific-api-key; it also runs Mystic images and Kling image-to-video). Read them inside your scripts and never print them. If a file is missing, ask the editor to create it. ~/.r2_key is JSON (account_id, access_key_id, secret_access_key, bucket) for the Cloudflare R2 bucket that gives lip-sync models temporary public links. Higgsfield (~/.higgsfield_key, one line KEY_ID:KEY_SECRET, header "Authorization: Key ID:SECRET") is the FIRST choice for AI video clips (image-to-video: Kling 3.0 std, Seedance 2.0) within the editor's approved USD cap (--higgsfield-cap), and an experimental AI speaker; Magnific Kling is the fallback for video. The OpenArt CLI (~/.local/bin/openart, login kept in ~/.openart/) is only an editor-approved fallback for AI video when Magnific and Higgsfield can't be used. HeyGen (~/.heygen_key, header X-Api-Key) is an opt-in AI speaker (Avatar 6 lip-sync to our own voice), used only with an editor-approved USD cap. Pixabay (~/.pixabay_key, query param key=) is the free stock B-roll fallback when Magnific stock has no good match or no API access: use studio/pipelines/ai_ad/pixabay.py (search / get; it caches searches 24 h and writes a credit sidecar). Download only the clips you pick; most Pixabay clips are 16:9, so prefer portrait hits or crop to 9:16. OpenAI GPT Image (~/.openai_key, connected from the Studio sidebar; billed per image, about $0.06 at medium) makes any still: scenes, faces, product re-shoots from the real product photo as a reference, and text/poster/CTA cards (it renders text well). Use studio/pipelines/ai_ad/openai_image.py (check / quote / gen / edit, 9:16 1080x1920 by default) and only with an editor-approved USD cap (--openai-cap).
+- For a product URL -> AI ad / AI video request (including messages that start with "Generate AI Video: make a ... AI product ad"), use the ai-product-ad skill and its scripts. For a topic -> talking AI character reel ("Generate AI Video: make a ... AI character reel", or a request like a devotional/explainer reel where an animated character talks to camera), use the ai-character-reel skill. Never skip their approval gates or caps. For editing a client's raw footage in a job that has a client profile, use the client-edit skill.
 - Every wait loop must also exit when the process it waits on is gone, and have a max-time cap; never wait only on log text (aerender can finish without writing "Total Time Elapsed"). Don't test \`pgrep -f name\` inside a loop whose own command contains that name, since it matches itself forever: wait on a saved PID with \`kill -0 $PID\`, or write the pattern as \`[n]ame\`.${WINDOWS_NOTE}`;
 
 // Bash commands that run without asking: the media toolchain used in every edit, plus read-only shell basics.
@@ -75,6 +78,7 @@ const SAFE_TOOLS = new Set([
 // House-style memory: the one Claude Code keeps for this repo. Jobs run in their own work folder, so Claude Code only
 // loads that folder's memory; this shares the editing preferences across every job (and every Mac set up from the kit).
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const HISTORY_SCRIPT = path.join(REPO_ROOT, 'studio/pipelines/client_history.py');
 export const SHARED_MEMORY =
   process.env.STUDIO_MEMORY_DIR ||
   path.join(os.homedir(), '.claude/projects', REPO_ROOT.replace(/[^A-Za-z0-9]/g, '-'), 'memory');
@@ -92,7 +96,7 @@ function sharedMemoryPrompt(): string {
 # Shared house-style memory
 These are the editor team's standing preferences, shared by every job. The files are in ${SHARED_MEMORY}.
 Before planning an edit, read the files below that bear on it, and follow them over your defaults. Instructions in this job's chat override them.
-When the editor gives feedback that applies beyond this video (style, effects, music, text, tools to avoid), save it in that folder in the same format and add its line to MEMORY.md there. Update an existing file rather than duplicating it. Facts about this video or client only go to this job's own memory.
+When the editor gives feedback that applies beyond this video (style, effects, music, text, tools to avoid), save it in that folder in the same format and add its line to MEMORY.md there. Update an existing file rather than duplicating it. Feedback only about this job's client goes in that client's memory folder (see the Client section below); facts about this one video only go to this job's own memory.
 
 ${index}`;
 }
@@ -279,7 +283,7 @@ export class JobRunner {
           model: getModel(),
           resume: this.meta.sessionId,
           settingSources: ['user', 'project', 'local'],
-          systemPrompt: { type: 'preset', preset: 'claude_code', append: STUDIO_PROMPT + sharedMemoryPrompt() },
+          systemPrompt: { type: 'preset', preset: 'claude_code', append: STUDIO_PROMPT + sharedMemoryPrompt() + clientPrompt(this.meta.client, this.meta.reuse, HISTORY_SCRIPT) },
           mcpServers: userMcpServers(),
           permissionMode: 'default',
           canUseTool: this.canUseTool,

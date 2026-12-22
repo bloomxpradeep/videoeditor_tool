@@ -24,6 +24,14 @@ import higgsfield as HF  # noqa: E402
 MODEL = "kling-2.6"
 NEG = "text, letters, watermark, logo, morphing, extra fingers, distorted face, flicker"
 MOTION = " Camera almost still, very slow subtle motion only; the product keeps its exact shape, colour and label."
+CHARACTER_MOTION = (" Smooth gentle animation, camera nearly still or a slow push-in; the character keeps exactly the same "
+                    "face, crown, jewellery, clothes and colours; no new characters, no text.")
+
+
+def motion_text(s, l):
+    if s.get("kind") == "character":
+        return (l.get("motion_prompt") or l.get("broll_prompt") or "") + CHARACTER_MOTION
+    return (l.get("broll_prompt") or "") + MOTION
 
 
 def run(wd, s, i, cap, vx, provider="magnific", oa_cap=0, oa_model=OA.DEFAULT_BROLL, hf_cap=0.0, hf_model=HF.DEFAULT_BROLL):
@@ -34,24 +42,24 @@ def run(wd, s, i, cap, vx, provider="magnific", oa_cap=0, oa_model=OA.DEFAULT_BR
         return f"broll_{i}: exists (delete it to remake)"
     if not os.path.exists(img):
         return f"broll_{i}: missing work/images/shot_{i}.png (generate and approve the still first)"
-    if l.get("with_influencer"):
+    if l.get("with_influencer") and s.get("kind") != "character":
         print(f"broll_{i}: NOTE this shot has the influencer in it; AI motion of people tends to look fake", file=sys.stderr)
     if provider == "higgsfield":
         try:
-            HF.broll(wd, hf_model, img, (l.get("broll_prompt") or "") + MOTION, out, f"broll_{i}", hf_cap, 5)
+            HF.broll(wd, hf_model, img, motion_text(s, l), out, f"broll_{i}", hf_cap, 5)
             bad = [] if M.dry_run() else OA.check_clip(out, 5)
             return f"broll_{i}: ok (Higgsfield {hf_model}) -> work/motion/broll_{i}.mp4" + (f"  CHECK: {'; '.join(bad)}" if bad else "")
         except Exception as e:  # noqa: BLE001
             return f"broll_{i}: FAILED (Higgsfield) {e}"
     if provider == "openart":
-        prompt = (l.get("broll_prompt") or "") + MOTION + " Avoid: " + NEG + "."
+        prompt = motion_text(s, l) + " Avoid: " + NEG + "."
         try:
             OA.generate_video(wd, oa_model, prompt, img, out, f"broll_{i}", oa_cap, "video", 5)
             bad = [] if M.dry_run() else OA.check_clip(out, 5)
             return f"broll_{i}: ok (OpenArt {oa_model}) -> work/motion/broll_{i}.mp4" + (f"  CHECK: {'; '.join(bad)}" if bad else "")
         except Exception as e:  # noqa: BLE001
             return f"broll_{i}: FAILED (OpenArt) {e}"
-    body = {"image": "<b64>" if M.dry_run() else M.jpeg_b64(img, 1536), "prompt": (l.get("broll_prompt") or "") + MOTION,
+    body = {"image": "<b64>" if M.dry_run() else M.jpeg_b64(img, 1536), "prompt": motion_text(s, l),
             "negative_prompt": NEG, "duration": "5", "cfg_scale": 0.5, "generate_audio": False,
             "aspect_ratio": "widescreen_16_9" if s.get("format", {}).get("aspect") == "16:9" else "social_story_9_16"}
     try:

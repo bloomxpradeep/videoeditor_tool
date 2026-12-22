@@ -261,3 +261,10 @@ nav { display: flex; flex-direction: column; gap: 4px; }
 .folder-list { overflow: auto; min-height: 160px; max-height: 45vh; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; }
 .folder { background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; padding: 7px 10px; font: inherit; cursor: pointer; }
 .folder:hover { background: var(--accent-soft); }
+
+/* client profiles */
+.client-form { width: min(560px, 92vw); max-height: 88vh; overflow: auto; }
+.client-form h3 { margin: 0; }
+.reuse-parts { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.newjob label.check { flex-direction: row; align-items: center; gap: 4px; color: inherit; }
+.job-client { grid-column: 1 / -1; font-size: 11px; color: var(--gold); }

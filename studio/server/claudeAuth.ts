@@ -119,6 +119,9 @@ export function cancelLogin() {
   refreshAccount();
 }
 
-export function logout(): Promise<ClaudeAccount> {
-  return new Promise((resolve) => runClaude(['auth', 'logout'], () => resolve(refreshAccount())));
+export async function logout(): Promise<ClaudeAccount> {
+  await new Promise<void>((resolve) => runClaude(['auth', 'logout'], () => resolve()));
+  const after = await refreshAccount();
+  if (after.loggedIn) throw new Error('Could not sign out of Claude. Try again.');
+  return after;
 }

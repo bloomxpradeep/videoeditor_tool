@@ -40,13 +40,13 @@ export function saveJob(meta: JobMeta) {
 export const expandWorkdir = (workdir: string) => validateFolder(workdir);
 
 /** No workdir: <Studio folder>/<job name>. Either way input/, work/ and exports/ are made up front. */
-export function createJob(name: string, workdir?: string): JobMeta {
+export function createJob(name: string, workdir?: string, extra: Pick<JobMeta, 'client' | 'reuse'> = {}): JobMeta {
   const abs = workdir?.trim() ? expandWorkdir(workdir) : defaultJobFolder(name);
   for (const sub of JOB_SUBDIRS) fs.mkdirSync(path.join(abs, sub), { recursive: true });
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'job';
   const id = `${slug}-${crypto.randomBytes(3).toString('hex')}`;
   fs.mkdirSync(jobDir(id), { recursive: true });
-  const meta: JobMeta = { id, name, workdir: abs, status: 'idle', createdAt: Date.now(), updatedAt: Date.now() };
+  const meta: JobMeta = { id, name, workdir: abs, ...extra, status: 'idle', createdAt: Date.now(), updatedAt: Date.now() };
   saveJob(meta);
   return meta;
 }

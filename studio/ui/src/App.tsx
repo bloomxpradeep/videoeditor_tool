@@ -5,6 +5,7 @@ import { JobSidebar } from './JobSidebar';
 import { Chat } from './Chat';
 import { FilesPanel } from './FilesPanel';
 import { Login } from './Login';
+import type { ClientChoice } from './Clients';
 
 const LAST_JOB = 'reel-studio:job';
 const store = {
@@ -82,11 +83,11 @@ export function App() {
     document.title = waiting ? `(${waiting}) Reel Studio` : 'Reel Studio';
   }, [waiting]);
 
-  async function createJob(name: string, workdir: string) {
+  async function createJob(name: string, workdir: string, choice: ClientChoice = {}) {
     const r = await fetch('/api/jobs', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name, workdir }),
+      body: JSON.stringify({ name, workdir, ...choice }),
     });
     const body = await r.json();
     if (!r.ok) throw new Error(body.error || 'Could not create the job');
