@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { AiAdRequest, ClaudeAccount, JobMeta, JobStatus } from '../../server/protocol';
 import { AiAdForm } from './AiAdForm';
+import { ClientPicker, useClients, type ClientChoice } from './Clients';
 import { ClaudeAccountBox } from './ClaudeAccount';
 import { FolderBrowser, StudioFolderBox, jobFolderName, useStudioFolder } from './StudioFolder';
 
@@ -17,7 +18,7 @@ export function JobSidebar(props: {
   current: string;
   account: ClaudeAccount;
   onPick: (id: string) => void;
-  onCreate: (name: string, workdir: string) => Promise<void>;
+  onCreate: (name: string, workdir: string, choice: ClientChoice) => Promise<void>;
   onCreateAiAd: (req: Partial<AiAdRequest>) => Promise<void>;
 }) {
   const [adding, setAdding] = useState(false);
@@ -25,6 +26,9 @@ export function JobSidebar(props: {
   const [name, setName] = useState('');
   const [workdir, setWorkdir] = useState(''); // '' = <Studio folder>/<job name>
   const [browsing, setBrowsing] = useState(false);
+  const [choice, setChoice] = useState<ClientChoice>({});
+  const clients = useClients();
+  const clientName = (slug?: string) => clients.find((c) => c.slug === slug)?.name || slug;
   const [err, setErr] = useState('');
   const folder = useStudioFolder();
   const root = folder?.root || '';
@@ -35,10 +39,11 @@ export function JobSidebar(props: {
     e.preventDefault();
     setErr('');
     try {
-      await props.onCreate(name.trim(), workdir.trim());
+      await props.onCreate(name.trim(), workdir.trim(), choice);
       setAdding(false);
       setName('');
       setWorkdir('');
+      setChoice({});
     } catch (e: any) {
       setErr(e.message);
     }
@@ -72,6 +77,7 @@ export function JobSidebar(props: {
             Name
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Potli Diwali reel" required autoFocus />
           </label>
+          <ClientPicker value={choice} onChange={setChoice} />
           <small>
             Folder: <strong>{workdir || (root ? root + sep + jobFolderName(name || 'job name') : '…')}</strong>
             <br />
@@ -107,6 +113,7 @@ export function JobSidebar(props: {
           <button key={j.id} className={`job ${j.id === props.current ? 'active' : ''}`} onClick={() => props.onPick(j.id)}>
             <span className="job-name">{j.name}</span>
             <span className={`pill ${j.status}`}>{LABEL[j.status]}</span>
+            {j.client && <span className="job-client">{clientName(j.client)}</span>}
             <span className="job-dir" title={j.workdir}>{shortDir(j.workdir)}</span>
           </button>
         ))}

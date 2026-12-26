@@ -1,6 +1,6 @@
 """Original instrumental BGM timed to the script beats: ElevenLabs Music composition_plan (same approach as the house make_bgm.py).
 
-usage: python3 make_bgm.py <workdir> [--mood beauty|fitness|tech|food|fashion|home|kids|spiritual|default] [--dry-run]
+usage: python3 make_bgm.py <workdir> [--mood beauty|fitness|tech|food|fashion|home|kids|spiritual|veena|default] [--dry-run]
   -> work/audio/bgm.mp3
 
 Sections follow the beats in script.json: hook hit at 0 s, lift at the product reveal, final hit on the CTA.
@@ -22,6 +22,7 @@ MOODS = {
     "home":     ["warm feel-good Indian acoustic instrumental", "98 BPM", "D major", "cosy, trustworthy", "acoustic guitar", "soft tabla", "piano"],
     "kids":     ["bright cheerful instrumental", "118 BPM", "C major", "fun, bouncy", "marimba", "claps", "glockenspiel"],
     "spiritual": ["Indian spiritual instrumental", "100 BPM", "A minor", "uplifting, devotional", "tanpura drone", "bansuri", "santoor", "soft tabla groove", "temple bell accents"],
+    "veena":    ["gentle Indian devotional instrumental", "90 BPM", "D major", "sweet, serene, auspicious", "melodic veena lead", "tanpura drone", "soft temple bell accents", "light tabla"],
     "default":  ["modern upbeat Indian ad instrumental", "110 BPM", "E minor", "positive, catchy, premium", "tight drums", "tabla accents", "plucked synth hook", "warm bass"],
 }
 NEG = ["vocals", "singing", "spoken words", "choir words", "horror", "lo-fi hiss"]
@@ -30,6 +31,7 @@ SECTION_STYLE = {
     "problem": ["drops back, lighter, a little tension", "sits under a voice"],
     "product": ["a clear lift on the first beat: the product reveal", "full groove, still under a voice"],
     "proof":   ["confident, steady groove", "sits under a voice"],
+    "tip":     ["gentle steady devotional groove", "soft and sparse, sits under a voice"],
     "cta":     ["final big hit on beat one, then rings out to the end", "no new elements"],
 }
 
@@ -45,6 +47,20 @@ def plan(s, mood):
             secs.append(cur)
     secs[0]["start"] = 0
     secs[-1]["end"] = s.get("duration", 30) + 1.5
+    # ElevenLabs Music rejects sections under 3 s: fold a short section into its neighbour (keeps the beat of the longer one)
+    i = 0
+    while len(secs) > 1 and i < len(secs):
+        x = secs[i]
+        if x["end"] - x["start"] >= 3.0:
+            i += 1
+            continue
+        j = i + 1 if i + 1 < len(secs) else i - 1
+        y = secs[j]
+        y["start"], y["end"] = min(x["start"], y["start"]), max(x["end"], y["end"])
+        if x["end"] - x["start"] > y["end"] - y["start"] - (x["end"] - x["start"]):
+            y["beat"] = x["beat"]
+        secs.pop(i)
+        i = 0
     sections = []
     for x in secs:
         sections.append({"section_name": x["beat"].title(), "duration_ms": int((x["end"] - x["start"]) * 1000), "lines": [],

@@ -176,7 +176,7 @@ SPEAKER_PROMPT = ("The person in the image talks straight to the camera, speakin
                   "stable camera, same face, same clothes, same background.")
 
 
-def speaker(workdir, image, wav, out, label, cap_usd, generate_audio=True):
+def speaker(workdir, image, wav, out, label, cap_usd, generate_audio=True, prompt=None):
     """EXPERIMENTAL AI speaker: presenter still + our voice -> talking clip (Seedance 2.0 reference-to-video).
     Reference audio must be 2-15 s. Duration = audio rounded up (min 4 s); trim to the voice when assembling."""
     secs = 4.0 if M.dry_run() else M.duration(wav)
@@ -184,7 +184,7 @@ def speaker(workdir, image, wav, out, label, cap_usd, generate_audio=True):
         raise SystemExit(f"{label}: voice is {secs:.1f}s; Seedance reference audio must be 2-15 s")
     seconds = max(4, math.ceil(secs))
     cents = quote_cents(SPEAKER_MODEL, seconds)
-    body = {"image_urls": [upload(image)], "audio_urls": [upload(wav)], "prompt": SPEAKER_PROMPT, "duration": seconds,
+    body = {"image_urls": [upload(image)], "audio_urls": [upload(wav)], "prompt": prompt or SPEAKER_PROMPT, "duration": seconds,
             "resolution": MODELS[SPEAKER_MODEL]["res"], "aspect_ratio": "9:16", "generate_audio": generate_audio}
     return generate(workdir, SPEAKER_MODEL, body, label, cents, cap_usd, out)
 

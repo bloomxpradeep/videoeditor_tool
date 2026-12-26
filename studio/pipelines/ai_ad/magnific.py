@@ -293,7 +293,7 @@ def indices(args, default):
             skip = a in ("--cap", "--video-extra", "--voice", "--voices", "--mood", "--music-db",
                           "--provider", "--openart-cap", "--openart-model", "--resolution",
                           "--higgsfield-cap", "--higgsfield-model", "--heygen-cap", "--heygen-model",
-                          "--openai-cap", "--openai-quality", "--openai-model")  # flags that take a value
+                          "--openai-cap", "--openai-quality", "--openai-model", "--prompt")  # flags that take a value
         elif a.isdigit():
             nums.append(int(a))
     return nums or list(default)

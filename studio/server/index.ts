@@ -15,6 +15,7 @@ import { JobRunner, MODELS, getModel, setModel } from './agent.js';
 import { cancelLogin, currentAccount, logout, refreshAccount, startLogin, submitCode, watchAccount } from './claudeAuth.js';
 import { FONT_DIR, fontFile, installGoogleFont, listFonts, listStyles, styleThumb } from './typography.js';
 import { aiAdPrompt, checkAiAd } from './aiAd.js';
+import { checkClientChoice, checkNewClient, clientUploadDir, createClient, getClient, listClients } from './clients.js';
 import { openaiStatus, removeOpenaiKey, saveOpenaiKey } from './openaiKey.js';
 import { browse, rootConfigured, setStudioRoot, studioRoot } from './paths.js';
 import type { ClientMsg, ServerMsg, StudioFolder } from './protocol.js';
@@ -67,6 +68,9 @@ const onThisMac = (req: express.Request, res: express.Response, next: express.Ne
   isLoopback(req.socket.remoteAddress) ? next() : res.status(403).json({ error: 'Sign in to Claude from the studio computer itself' });
 app.get('/api/claude', async (_req, res) => res.json(await refreshAccount()));
 app.post('/api/claude/login', onThisMac, (_req, res) => {
+  // Signing in while signed in switches the account, which would change it under a job mid-run.
+  if (currentAccount().loggedIn && listJobs().some((j) => j.status === 'running' || j.status === 'waiting'))
+    return res.status(409).json({ error: 'Wait for running jobs to finish, or stop them, before switching account.' });
   startLogin();
   res.json(currentAccount());
 });
@@ -78,7 +82,13 @@ app.post('/api/claude/cancel', onThisMac, (_req, res) => {
   cancelLogin();
   res.json({ ok: true });
 });
-app.post('/api/claude/logout', onThisMac, async (_req, res) => res.json(await logout()));
+app.post('/api/claude/logout', onThisMac, async (_req, res) => {
+  try {
+    res.json(await logout());
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
 
 // OpenAI (GPT Image) key: anyone can see whether it is connected; only this Mac can save or remove it.
 app.get('/api/openai', (_req, res) => res.json(openaiStatus()));
@@ -160,7 +170,7 @@ app.post('/api/jobs', (req, res) => {
   try {
     const { name, workdir } = req.body || {};
     if (!String(name || '').trim()) return res.status(400).json({ error: 'Give the job a name' });
-    const meta = createJob(String(name).trim(), workdir ? String(workdir) : undefined);
+    const meta = createJob(String(name).trim(), workdir ? String(workdir) : undefined, checkClientChoice(req.body));
     toAll({ type: 'jobs', jobs: listJobs() });
     res.json(meta);
   } catch (e: any) {
@@ -172,13 +182,45 @@ app.post('/api/jobs', (req, res) => {
 app.post('/api/ai-ads', (req, res) => {
   try {
     const r = checkAiAd(req.body);
-    const meta = createJob(r.name, r.workdir);
+    const meta = createJob(r.name, r.workdir, checkClientChoice(req.body));
     toAll({ type: 'jobs', jobs: listJobs() });
     runner(meta.id)?.send(aiAdPrompt(r)).catch(() => {});
     res.json(meta);
   } catch (e: any) {
     res.status(400).json({ error: e.message });
   }
+});
+
+// Client profiles: the editor picks one per job; Claude edits in that client's style.
+app.get('/api/clients', (_req, res) => res.json(listClients()));
+
+app.post('/api/clients', (req, res) => {
+  try {
+    res.json(createClient(checkNewClient(req.body)));
+  } catch (e: any) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// logo / fonts / brand -> brand/, refs -> refs/, music -> music/ (reference reels can be big)
+const clientUpload = multer({
+  limits: { fileSize: 2e9 },
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      const dir = clientUploadDir(String(req.params.slug), file.fieldname);
+      if (!dir) return cb(new Error('Unknown client or upload field'), '');
+      fs.mkdirSync(dir, { recursive: true });
+      cb(null, dir);
+    },
+    filename: (_req, file, cb) => cb(null, path.basename(Buffer.from(file.originalname, 'latin1').toString('utf8'))),
+  }),
+});
+app.post('/api/clients/:slug/files', (req, res) => {
+  clientUpload.any()(req, res, (err: any) => {
+    if (err) return res.status(400).json({ error: err.message });
+    const files = ((req.files as Express.Multer.File[]) || []).map((f) => `${path.basename(f.destination)}/${f.filename}`);
+    res.json({ files, client: getClient(String(req.params.slug)) });
+  });
 });
 
 app.get('/api/jobs/:id/files', (req, res) => {

@@ -11,10 +11,12 @@ Scripts live in `__PIPELINE__` (Python 3 stdlib). Run them with the job's work f
 **Defaults** (the editor's first message or the "Generate AI Video" form overrides them):
 - Language: Hinglish. The VO is Hindi speech, and `text` / subtitles are in Latin script. Put a Devanagari `tts_text` per line if pronunciation needs it.
 - Style: mixed. The influencer is on camera for the hook and the CTA, with VO over product B-roll in the middle and about 8–12 s of lip-sync in total.
-- Budget: **1000 cr base cap** (stills + lip-sync), plus **+300 cr only for AI video (Kling)**, so 1300 is the hard total. That allows about 2 Kling clips, on products and objects, not people.
+- Budget: **1000 cr base cap** (stills + lip-sync), plus **+300 cr only for Magnific AI video (Kling, fallback)**, so 1300 is the hard total.
+- AI video clips go to **Higgsfield first**, in USD, within the form's "Higgsfield $" cap (default $5 ≈ 5–13 clips). Animate products and objects, not people.
 - Format: 9:16 1080×1920, 30 fps, 30 s ± 1.
 
 ## Rules
+- **Client profile:** if the job's system prompt has a Client section, its client.md and client memory override the defaults here (brand, logo, CTA, language, caps). Follow its No-repeats steps too: check `client_history.py used` before picking B-roll, captions and music, keep `work/edit_manifest.json`, and log after export.
 - **Claims:** state only benefits, numbers, prices, offers and reviews that are on the product page or come from the editor. Mark anything else `"claims_source": "inferred"` and ask. No medical or financial claims, and no invented reviews.
 - **Persona:** the influencer is an invented person (age, look, setting matched to the buyer). Never a lookalike of a real person or creator, and never a real name.
 - **Product images:** only from the client's page or the editor's uploads. Never let the AI redraw the label; the product photo is always passed as a reference.
@@ -72,10 +74,16 @@ Use it when the editor asks for GPT/OpenAI images, or approves it as the image p
   - It uploads the still and our `vo_<n>.wav` to HeyGen itself (no R2) and writes a 1080×1920 `talk_<n>.mp4` lip-synced to our voice.
   - The key is in `~/.heygen_key`. `python3 __PIPELINE__/heygen.py check` is a free key check.
   - Price at 1080p: Avatar 6 **Turbo $0.05/s (default)**, Standard $0.10/s (`--heygen-model heygen-avatar-6`). So a 15 s talking part costs about $0.75 with Turbo. The ledger tag is `provider=heygen` (cents).
+- **Higgsfield speaker (EXPERIMENTAL, within the Higgsfield cap):** `lipsync.py "$PWD" <n> --provider higgsfield --higgsfield-cap <USD>` (Seedance 2.0 reference-to-video, about $0.87 for a 4–5 s line). Offer it as a one-shot test next to OmniHuman. Use it for the rest only if the lip sync passes and the editor picks it.
+- `--prompt "<text>"` overrides the talking motion prompt for any provider.
 
 ### 5. B-roll
 - `still` lines: the approved still with an AE push-in and parallax. This is free and the default.
-- `kling` lines: `gen_broll.py "$PWD"` (Kling 2.6 Pro, 5 s, about 325 cr each) writes `work/motion/broll_<n>.mp4`. Use it on 1–2 hero product shots.
+- `kling` lines (AI video): **Higgsfield first** (editor decision 2026-12-12). Run `gen_broll.py "$PWD" --provider higgsfield --higgsfield-cap <approved USD>`. It writes `work/motion/broll_<n>.mp4`. Use it on 1–2 hero product shots.
+  - The default model is Kling 3.0 std, 720p, sound off: about $0.36 per 5 s clip. Add `--higgsfield-model seedance-2` (about $0.87) for people or complex motion.
+  - The USD cap comes from the job's first message ("Higgsfield first, approved cap $X"). Show the $ total in the approval card before running.
+  - `python3 __PIPELINE__/higgsfield.py check` is a free key and price check. The API has no balance call; an empty balance stops with `not_enough_credits` and costs nothing.
+  - **Fallback:** Magnific Kling 2.6 Pro (`gen_broll.py "$PWD"` with no provider, about 325 cr each, from the `--video-extra` allowance). Use it only if Higgsfield has no budget or fails and the editor picks it.
 - `input` lines: the editor's own footage in `input/`. Cut it with the usual whisper/cutlist flow.
 
 ### 6. Music + mix (ElevenLabs)
@@ -120,6 +128,7 @@ Use it when the editor asks for GPT/OpenAI images, or approves it as the image p
 - Report the credits spent, read from the ledger.
 
 ## Magnific out of credits (exit code 3)
+AI video already goes to Higgsfield first (step 5). This section covers the Magnific paths (stills, OmniHuman, the Kling fallback).
 `gen_broll.py` and `lipsync.py` exit with code **3** and a `MAGNIFIC_NO_CREDITS:` line when Magnific answers 402. Nothing was charged. The line lists the fallback quotes: **Higgsfield first** (USD, key in `~/.higgsfield_key`), then **OpenArt** (credits, `openart` CLI). Show them to the editor with AskUserQuestion: approve one, top up Magnific, or switch the line to `still`. Never switch on your own.
 - **AI video (B-roll):**
   - Higgsfield: `gen_broll.py "$PWD" <n...> --provider higgsfield --higgsfield-cap <approved USD>`.

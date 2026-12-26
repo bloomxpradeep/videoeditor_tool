@@ -7,7 +7,7 @@ const post = (url: string, body?: object) =>
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Something went wrong');
   });
 
-// Which model jobs run on. Switch to Fable when Opus usage runs out; applies from the next message.
+// Which model jobs run on. Switch when one model's usage runs out; applies from the next message.
 function ModelPicker() {
   const [models, setModels] = useState<ModelOption[]>([]);
   const [model, setModel] = useState('');
@@ -99,7 +99,7 @@ function OpenAIBox() {
   );
 }
 
-// Sidebar footer: which Claude account jobs run under on this Mac, with sign in / sign out.
+// Sidebar footer: which Claude account jobs run under on this Mac, with sign in / switch account / sign out.
 export function ClaudeAccountBox({ account }: { account: ClaudeAccount }) {
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
@@ -113,7 +113,12 @@ export function ClaudeAccountBox({ account }: { account: ClaudeAccount }) {
   if (account.login)
     return (
       <div className="account signing">
-        <strong>Sign in with Claude</strong>
+        <strong>{account.loggedIn ? 'Switch Claude account' : 'Sign in with Claude'}</strong>
+        {account.loggedIn && (
+          <p className="small">
+            Now: {account.email || 'signed in'}. To use a different account, first switch or log out on claude.ai in this browser.
+          </p>
+        )}
         {account.login.error ? (
           <div className="err">{account.login.error}</div>
         ) : account.login.url ? (
@@ -159,9 +164,17 @@ export function ClaudeAccountBox({ account }: { account: ClaudeAccount }) {
           </div>
           <ModelPicker />
           <OpenAIBox />
-          <button className="ghost small" onClick={() => confirm('Sign this Mac out of Claude? Jobs stop working until someone signs in again.') && run(post('/api/claude/logout'))}>
-            Sign out
-          </button>
+          <div className="row">
+            <button className="ghost small" onClick={() => run(post('/api/claude/login'))}>
+              Switch account
+            </button>
+            <button
+              className="ghost small"
+              onClick={() => confirm("Sign out of Claude on this computer? Jobs won't run until you sign in again.") && run(post('/api/claude/logout'))}
+            >
+              Sign out
+            </button>
+          </div>
         </>
       ) : (
         <>

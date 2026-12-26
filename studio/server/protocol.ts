@@ -7,22 +7,49 @@ export interface JobMeta {
   name: string;
   workdir: string;
   sessionId?: string;
+  /** client profile slug (<Studio folder>/_studio/clients/<slug>); none = house style only */
+  client?: string;
+  /** reuse these parts of an earlier video of the same client, instead of picking fresh ones */
+  reuse?: ReuseRequest;
   status: JobStatus;
   createdAt: number;
   updatedAt: number;
 }
 
-// "Generate AI Video" form: a product link -> a job that runs the ai-product-ad skill.
+// "Generate AI Video" form: a product link -> ai-product-ad skill, or a topic -> ai-character-reel skill.
 export interface AiAdRequest {
-  url: string;
+  kind: 'product' | 'character';
+  url: string; // product ads only
+  topic: string; // character reels only: what the reel is about / script idea
+  character: string; // character reels only: the AI character's look (optional)
   name: string;
   workdir: string;
   language: 'Hinglish' | 'Hindi' | 'English';
   style: 'mixed' | 'influencer' | 'voiceover';
-  duration: number; // seconds: 15 or 30
+  duration: number; // seconds: 15 or 30 (product), 30 / 45 / 60 (character)
   cap: number; // Magnific credits for stills + lip-sync
-  videoExtra: number; // extra Magnific credits only for AI video (Kling)
+  videoExtra: number; // extra Magnific credits only for Magnific AI video (Kling, fallback)
+  higgsfieldCap: number; // USD the editor approves for Higgsfield AI video (first choice for video clips)
   notes: string;
+  client?: string;
+  reuse?: ReuseRequest;
+}
+
+// Client profiles: the editor picks one per job, and Claude edits in that client's style.
+export type ReusePart = 'broll' | 'effects' | 'captions' | 'music';
+
+export interface ReuseRequest {
+  job: string; // the history entry's job name or id
+  parts: ReusePart[];
+}
+
+export interface ClientInfo {
+  slug: string;
+  name: string;
+  language?: string;
+  createdAt: number;
+  /** finished videos logged in history.jsonl, newest first (for the "reuse from" picker) */
+  videos: { job: string; date: string }[];
 }
 
 export interface QuestionOption {

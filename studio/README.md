@@ -24,6 +24,8 @@ and `eval "$(/opt/homebrew/bin/brew shellenv)"`), then run setup again.
 
 Then, in Studio, click **Sign in with Claude** at the bottom of the sidebar and sign in with your own Claude
 account. Studio keeps that login for every job on this Mac. You don't need VS Code or a terminal Claude login.
+Pick the model (Opus, Sonnet, Haiku, Fable) and use **Switch account** in the same place. The login is shared with
+Claude Code in the terminal, so switching or signing out changes both.
 
 Setup asks for the Magnific and ElevenLabs keys (Enter skips). To also install the house fonts, AE text styles
 and editing memory, make a kit on the main Mac with `bash scripts/make-studio-kit.sh` and run
@@ -42,8 +44,16 @@ npm run studio:lan    # also open it to other Macs on the same network
 
 ## Windows
 
-Needs Node, Git (Git Bash), Python 3 (`python` on PATH), ffmpeg/ffprobe on PATH, and Premiere with the MCP panel
-(`scripts/install-windows.ps1`).
+Needs Node, Git (Git Bash), Python 3 (`python` on PATH), ffmpeg/ffprobe on PATH, and Premiere with the MCP panel.
+Install the panel from the repo folder in PowerShell (Windows blocks `.ps1` scripts by default: "running scripts is
+disabled on this system", so bypass the policy for this one run):
+
+```
+powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
+```
+
+To allow local scripts for good instead: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (and
+`Unblock-File .\scripts\*.ps1` if the repo came as a ZIP download).
 
 ```
 git pull
